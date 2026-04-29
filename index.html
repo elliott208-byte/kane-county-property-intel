@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Kane County Property Intel</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #2563eb;
+    --accent2: #1d4ed8;
+    --hot: #ef4444;
+    --warm: #f97316;
+    --active: #22c55e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --lp: #ef4444;
+    --fc: #f97316;
+    --tax: #eab308;
+    --judgment: #3b82f6;
+    --lien: #8b5cf6;
+    --probate: #22c55e;
+    --mech: #ec4899;
+    --sheriff: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo-area { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 44px; height: 44px; background: var(--accent); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .logo-text h1 { font-size: 18px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+  .logo-text p { font-size: 11px; color: var(--muted); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .updated-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .live-dot { width: 8px; height: 8px; background: var(--active); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--surface2); }
+  .btn-green { background: #16a34a; color: #fff; }
+  .btn-green:hover { background: #15803d; }
+
+  /* TOOLBAR */
+  .toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .stat-badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .stat-badge strong { color: var(--text); }
+
+  /* LAYOUT */
+  .layout { display: flex; height: calc(100vh - 110px); overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar { width: 210px; min-width: 210px; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 16px 0; }
+  .sidebar-section { padding: 0 12px; margin-bottom: 20px; }
+  .sidebar-label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; padding: 0 4px; }
+  .sidebar-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; cursor: pointer; transition: all 0.15s; margin-bottom: 2px; }
+  .sidebar-item:hover { background: var(--surface2); }
+  .sidebar-item.active { background: var(--accent); }
+  .sidebar-item.active .si-label, .sidebar-item.active .si-count { color: #fff; }
+  .si-left { display: flex; align-items: center; gap: 8px; }
+  .si-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .si-label { font-size: 12px; font-weight: 500; color: var(--text); }
+  .si-count { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--surface2); padding: 2px 7px; border-radius: 20px; }
+  .sidebar-item.active .si-count { background: rgba(255,255,255,0.2); }
+
+  .score-filter { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; transition: all 0.15s; }
+  .score-filter:hover { background: var(--surface2); }
+  .score-filter.active { background: var(--accent); }
+  .score-filter .sf-icon { font-size: 14px; }
+  .score-filter .sf-label { font-size: 12px; font-weight: 500; flex: 1; }
+  .score-filter .sf-count { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .score-filter.active .sf-label, .score-filter.active .sf-count { color: #fff; }
+
+  /* MAIN */
+  .main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* STAT CARDS */
+  .stat-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; align-items: center; gap: 12px; }
+  .stat-card-icon { font-size: 28px; }
+  .stat-card-val { font-size: 26px; font-weight: 800; color: #fff; line-height: 1; }
+  .stat-card-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+  .stat-card.hot .stat-card-val { color: var(--hot); }
+  .stat-card.warm .stat-card-val { color: var(--warm); }
+  .stat-card.active-c .stat-card-val { color: var(--active); }
+
+  /* LEGEND */
+  .legend { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* SEARCH BAR */
+  .search-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .search-bar input { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; }
+  .search-bar input::placeholder { color: var(--muted); }
+  .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-tab { padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; transition: all 0.15s; }
+  .filter-tab:hover { background: var(--surface2); color: var(--text); }
+  .filter-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .sort-select { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 8px; font-size: 11px; cursor: pointer; }
+
+  /* TABLE */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .table-header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .showing-text { font-size: 11px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--surface2); padding: 10px 12px; text-align: left; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; cursor: pointer; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 10px 12px; vertical-align: middle; }
+
+  .score-badge { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
+  .score-100 { background: var(--hot); }
+  .score-high { background: #dc2626; }
+  .score-mid { background: var(--warm); }
+  .score-low { background: #ca8a04; }
+  .score-cold { background: var(--muted); }
+
+  .type-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+  .type-lp { background: rgba(239,68,68,0.15); color: var(--lp); border: 1px solid rgba(239,68,68,0.3); }
+  .type-fc { background: rgba(249,115,22,0.15); color: var(--fc); border: 1px solid rgba(249,115,22,0.3); }
+  .type-tax { background: rgba(234,179,8,0.15); color: var(--tax); border: 1px solid rgba(234,179,8,0.3); }
+  .type-lien { background: rgba(139,92,246,0.15); color: var(--lien); border: 1px solid rgba(139,92,246,0.3); }
+  .type-probate { background: rgba(34,197,94,0.15); color: var(--probate); border: 1px solid rgba(34,197,94,0.3); }
+  .type-mech { background: rgba(236,72,153,0.15); color: var(--mech); border: 1px solid rgba(236,72,153,0.3); }
+  .type-sheriff { background: rgba(245,158,11,0.15); color: var(--sheriff); border: 1px solid rgba(245,158,11,0.3); }
+  .type-judgment { background: rgba(59,130,246,0.15); color: var(--judgment); border: 1px solid rgba(59,130,246,0.3); }
+
+  .equity-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+  .equity-low { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .equity-med { background: rgba(234,179,8,0.2); color: #fde68a; }
+  .equity-high { background: rgba(34,197,94,0.2); color: #86efac; }
+
+  .flags-cell { display: flex; flex-direction: column; gap: 3px; }
+  .flag-chip { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: 600; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+  .flag-chip.hot { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+  .flag-chip.stacked { background: rgba(139,92,246,0.15); color: #c4b5fd; border-color: rgba(139,92,246,0.3); }
+  .flag-chip.new { background: rgba(34,197,94,0.15); color: #86efac; border-color: rgba(34,197,94,0.3); }
+  .flag-chip.absentee { background: rgba(249,115,22,0.15); color: #fdba74; border-color: rgba(249,115,22,0.3); }
+
+  .doc-link { color: var(--accent); font-size: 11px; text-decoration: none; display: flex; align-items: center; gap: 3px; }
+  .doc-link:hover { text-decoration: underline; }
+
+  .owner-cell { max-width: 160px; }
+  .owner-name { font-weight: 600; font-size: 12px; color: var(--text); }
+  .owner-via { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addr-cell { max-width: 150px; }
+  .addr-main { font-size: 12px; color: var(--text); }
+  .addr-sub { font-size: 10px; color: var(--muted); }
+
+  .amount-cell { font-weight: 700; color: var(--text); white-space: nowrap; }
+
+  /* PAGINATION */
+  .pagination { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .page-info { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .page-select { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+  .page-btns { display: flex; gap: 4px; }
+  .page-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .page-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .page-btn:hover:not(.active) { background: var(--surface2); }
+
+  /* MODAL OVERLAY */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; width: 90%; max-width: 900px; max-height: 90vh; overflow-y: auto; }
+  .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-header h2 { font-size: 16px; font-weight: 700; }
+  .modal-close { background: transparent; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+  .modal-body { padding: 24px; }
+  .modal-tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .modal-tab { padding: 8px 16px; border-radius: 8px 8px 0 0; border: none; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .modal-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* CALC */
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .calc-section { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .calc-section h3 { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .form-row { margin-bottom: 10px; }
+  .form-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: block; }
+  .form-input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 8px; font-size: 13px; outline: none; }
+  .form-input:focus { border-color: var(--accent); }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { font-size: 12px; color: var(--muted); }
+  .result-val { font-size: 14px; font-weight: 700; color: var(--text); }
+  .result-val.green { color: var(--active); }
+  .result-val.red { color: var(--hot); }
+  .result-val.accent { color: #60a5fa; }
+  .offer-box { background: var(--accent); border-radius: 10px; padding: 16px; text-align: center; margin-top: 12px; }
+  .offer-box .offer-label { font-size: 11px; color: rgba(255,255,255,0.7); margin-bottom: 4px; }
+  .offer-box .offer-val { font-size: 28px; font-weight: 800; color: #fff; }
+
+  /* COMP */
+  .comp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .comp-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .comp-addr { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .comp-detail { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .comp-price { font-size: 18px; font-weight: 800; color: var(--active); margin-top: 8px; }
+  .comp-psf { font-size: 10px; color: var(--muted); }
+
+  /* PORTALS */
+  .portals-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .portal-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .portal-card h4 { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .portal-card p { font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+  .portal-card a { color: var(--accent); font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .portal-card a:hover { text-decoration: underline; }
+  .manual-badge { display: inline-block; background: rgba(234,179,8,0.15); color: #fde68a; border: 1px solid rgba(234,179,8,0.3); border-radius: 4px; font-size: 9px; font-weight: 700; padding: 2px 6px; margin-left: 6px; }
+  .auto-badge { display: inline-block; background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); border-radius: 4px; font-size: 9px; font-weight: 700; padding: 2px 6px; margin-left: 6px; }
+
+  /* DETAIL PANEL */
+  .detail-panel { width: 340px; min-width: 340px; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; padding: 0; display: none; }
+  .detail-panel.open { display: block; }
+  .dp-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .dp-header h3 { font-size: 14px; font-weight: 700; }
+  .dp-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .dp-section h4 { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .dp-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .dp-key { font-size: 11px; color: var(--muted); }
+  .dp-val { font-size: 11px; font-weight: 600; color: var(--text); text-align: right; max-width: 180px; }
+  .dp-score-ring { width: 80px; height: 80px; border-radius: 50%; border: 6px solid var(--hot); display: flex; align-items: center; justify-content: center; flex-direction: column; margin: 0 auto 12px; }
+  .dp-score-num { font-size: 24px; font-weight: 800; color: var(--hot); }
+  .dp-score-label { font-size: 9px; color: var(--muted); }
+  .portal-links { display: flex; flex-direction: column; gap: 6px; }
+  .portal-link-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; font-size: 11px; transition: all 0.15s; }
+  .portal-link-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--active); color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; z-index: 999; transform: translateY(100px); opacity: 0; transition: all 0.3s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* MANUAL ALERT */
+  .manual-alert { background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.3); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .manual-alert h4 { color: #fde68a; font-size: 12px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .manual-alert p { font-size: 11px; color: #fef3c7; line-height: 1.6; }
+  .manual-alert ol { font-size: 11px; color: #fef3c7; line-height: 1.8; padding-left: 16px; margin-top: 6px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } .detail-panel { display: none !important; } }
+  @media (max-width: 768px) { .sidebar { display: none; } .stat-cards { grid-template-columns: repeat(2, 1fr); } }
+
+  .checkbox-col { width: 32px; }
+  input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+  .selected-bar { background: var(--accent); color: #fff; padding: 8px 16px; display: none; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; border-radius: 8px; }
+  .selected-bar.show { display: flex; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo-area">
+    <div class="logo-icon">🏠</div>
+    <div class="logo-text">
+      <h1>KANE COUNTY PROPERTY INTEL</h1>
+      <p>Motivated Seller Intelligence — Carpentersville, IL</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="updated-badge">
+      <div class="live-dot"></div>
+      Updated Apr 29, 2026 — 12:02 PM
+    </div>
+    <button class="btn btn-primary" onclick="openModal('ghl')">⬇ GHL CSV</button>
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <button class="btn btn-primary" onclick="openModal('calc')">🧮 Calculator</button>
+  <button class="btn btn-outline" onclick="openModal('portals')">🔗 Kane Portals</button>
+  <button class="btn btn-outline" onclick="openModal('comp')">🏘 Comp Tool</button>
+  <button class="btn btn-outline" onclick="exportCSV('skiptrace')">📤 Skip Trace CSV</button>
+  <button class="btn btn-green" onclick="exportCSV('ghl')">⬇ GHL CSV</button>
+  <div id="selectedBar" class="selected-bar">
+    <span id="selectedCount">0 selected</span>
+    <button class="btn btn-outline" style="padding:4px 10px;font-size:11px;" onclick="exportSelected('skiptrace')">Skip Trace Selected</button>
+    <button class="btn btn-green" style="padding:4px 10px;font-size:11px;" onclick="exportSelected('ghl')">GHL Selected</button>
+  </div>
+  <div class="toolbar-right">
+    <div class="stat-badge">📋 <strong id="taxCount">0</strong> Tax Imported</div>
+    <div class="stat-badge">🔥 <strong id="stackedCount">0</strong> Stacked</div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Lead Types</div>
+      <div class="sidebar-item active" onclick="filterType('all', this)">
+        <div class="si-left"><div class="si-dot" style="background:#60a5fa"></div><span class="si-label">All</span></div>
+        <span class="si-count" id="cnt-all">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('LP', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--lp)"></div><span class="si-label">Lis Pendens</span></div>
+        <span class="si-count" id="cnt-LP">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('FC', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--fc)"></div><span class="si-label">Foreclosure</span></div>
+        <span class="si-count" id="cnt-FC">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('TAX', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--tax)"></div><span class="si-label">Tax Delinquent</span></div>
+        <span class="si-count" id="cnt-TAX">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('JUDGMENT', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--judgment)"></div><span class="si-label">Judgment</span></div>
+        <span class="si-count" id="cnt-JUDGMENT">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('LIEN', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--lien)"></div><span class="si-label">Lien</span></div>
+        <span class="si-count" id="cnt-LIEN">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('PROBATE', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--probate)"></div><span class="si-label">Probate</span></div>
+        <span class="si-count" id="cnt-PROBATE">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('MECH', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--mech)"></div><span class="si-label">Mechanics Lien</span></div>
+        <span class="si-count" id="cnt-MECH">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterType('SHERIFF', this)">
+        <div class="si-left"><div class="si-dot" style="background:var(--sheriff)"></div><span class="si-label">Sheriff Sale</span></div>
+        <span class="si-count" id="cnt-SHERIFF">0</span>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Score Filters</div>
+      <div class="score-filter active" onclick="filterScore('all', this)">
+        <span class="sf-icon">⭐</span><span class="sf-label">All Scores</span><span class="sf-count" id="sf-all">0</span>
+      </div>
+      <div class="score-filter" onclick="filterScore('hot', this)">
+        <span class="sf-icon">🔥</span><span class="sf-label">Hot (≥70)</span><span class="sf-count" id="sf-hot">0</span>
+      </div>
+      <div class="score-filter" onclick="filterScore('warm', this)">
+        <span class="sf-icon">🌡</span><span class="sf-label">Warm (≥50)</span><span class="sf-count" id="sf-warm">0</span>
+      </div>
+      <div class="score-filter" onclick="filterScore('active', this)">
+        <span class="sf-icon">🟢</span><span class="sf-label">Active (≥30)</span><span class="sf-count" id="sf-active">0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="mainContent">
+
+    <!-- STAT CARDS -->
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-card-icon">🗄</div>
+        <div><div class="stat-card-val" id="sc-total">0</div><div class="stat-card-label">Total Records</div></div>
+      </div>
+      <div class="stat-card hot">
+        <div class="stat-card-icon">🔥</div>
+        <div><div class="stat-card-val" id="sc-hot">0</div><div class="stat-card-label">Hot Leads (≥70)</div></div>
+      </div>
+      <div class="stat-card warm">
+        <div class="stat-card-icon">🌡</div>
+        <div><div class="stat-card-val" id="sc-warm">0</div><div class="stat-card-label">Warm Leads (≥50)</div></div>
+      </div>
+      <div class="stat-card active-c">
+        <div class="stat-card-icon">🏠</div>
+        <div><div class="stat-card-val" id="sc-addr">0</div><div class="stat-card-label">With Address</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-icon">📅</div>
+        <div><div class="stat-card-val" style="font-size:14px;color:#60a5fa">2026/04/01–<br>2026/04/29</div><div class="stat-card-label">Date Range</div></div>
+      </div>
+    </div>
+
+    <!-- LEGEND -->
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--lp)"></div> Lis Pendens <strong id="leg-LP" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--fc)"></div> Foreclosure <strong id="leg-FC" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--tax)"></div> Tax <strong id="leg-TAX" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--judgment)"></div> Judgment <strong id="leg-JUDGMENT" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--lien)"></div> Lien <strong id="leg-LIEN" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--probate)"></div> Probate <strong id="leg-PROBATE" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--mech)"></div> Mech Lien <strong id="leg-MECH" style="margin-left:4px">0</strong></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--sheriff)"></div> Sheriff <strong id="leg-SHERIFF" style="margin-left:4px">0</strong></div>
+    </div>
+
+    <!-- SEARCH + FILTERS -->
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div class="search-bar">
+        <span style="color:var(--muted)">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search owner, address, PIN, doc number, lead type..." oninput="applyFilters()"/>
+        <select class="sort-select" id="sortSelect" onchange="applyFilters()">
+          <option value="score-desc">Score: High → Low</option>
+          <option value="score-asc">Score: Low → High</option>
+          <option value="date-desc">Date: Newest</option>
+          <option value="date-asc">Date: Oldest</option>
+          <option value="amount-desc">Amount: High → Low</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="filter-tab active" onclick="setTabFilter('all', this)">All Scores</button>
+          <button class="filter-tab" onclick="setTabFilter('LP', this)">Lis Pendens</button>
+          <button class="filter-tab" onclick="setTabFilter('FC', this)">Foreclosure</button>
+          <button class="filter-tab" onclick="setTabFilter('TAX', this)">Tax</button>
+          <button class="filter-tab" onclick="setTabFilter('JUDGMENT', this)">Judgment</button>
+          <button class="filter-tab" onclick="setTabFilter('LIEN', this)">Lien</button>
+          <button class="filter-tab" onclick="setTabFilter('PROBATE', this)">Probate</button>
+          <button class="filter-tab" onclick="setTabFilter('MECH', this)">Mech</button>
+          <button class="filter-tab" onclick="setTabFilter('SHERIFF', this)">Sheriff</button>
+        </div>
+        <button class="btn btn-outline" style="padding:5px 10px;font-size:11px;margin-left:auto" onclick="openModal('import')">⬆ Import Data</button>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="showing-text" id="showingText">Showing 0 of 0 records</span>
+        <div id="selectedBar2" class="selected-bar" style="display:none">
+          <span id="selectedCount2">0 selected</span>
+          <button class="btn btn-outline" style="padding:4px 10px;font-size:11px;" onclick="exportSelected('skiptrace')">Skip Trace</button>
+          <button class="btn btn-green" style="padding:4px 10px;font-size:11px;" onclick="exportSelected('ghl')">GHL Export</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th class="checkbox-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"/></th>
+              <th>SCORE</th>
+              <th>TYPE</th>
+              <th>DOC</th>
+              <th>FILED</th>
+              <th>OWNER / GRANTOR</th>
+              <th>PROPERTY ADDRESS</th>
+              <th>MAILING ADDRESS</th>
+              <th>AMOUNT</th>
+              <th>FLAGS</th>
+              <th>PIN</th>
+              <th>DOC LINK</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <div class="page-info">
+          Rows per page:
+          <select class="page-select" id="rowsPerPage" onchange="renderTable()">
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <div class="page-btns" id="pageBtns"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detailPanel">
+    <div class="dp-header">
+      <h3 id="dp-title">Property Detail</h3>
+      <button class="modal-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="dp-section" style="text-align:center;padding:20px 16px;">
+      <div class="dp-score-ring" id="dp-ring">
+        <div class="dp-score-num" id="dp-score">--</div>
+        <div class="dp-score-label">SCORE</div>
+      </div>
+      <div id="dp-type-badge"></div>
+    </div>
+    <div class="dp-section">
+      <h4>Property Info</h4>
+      <div class="dp-row"><span class="dp-key">Owner</span><span class="dp-val" id="dp-owner">--</span></div>
+      <div class="dp-row"><span class="dp-key">Property Address</span><span class="dp-val" id="dp-addr">--</span></div>
+      <div class="dp-row"><span class="dp-key">Mailing Address</span><span class="dp-val" id="dp-mail">--</span></div>
+      <div class="dp-row"><span class="dp-key">PIN</span><span class="dp-val" id="dp-pin">--</span></div>
+      <div class="dp-row"><span class="dp-key">Filed Date</span><span class="dp-val" id="dp-filed">--</span></div>
+      <div class="dp-row"><span class="dp-key">Amount</span><span class="dp-val" id="dp-amount">--</span></div>
+      <div class="dp-row"><span class="dp-key">Absentee Owner</span><span class="dp-val" id="dp-absentee">--</span></div>
+    </div>
+    <div class="dp-section">
+      <h4>Score Breakdown</h4>
+      <div id="dp-score-breakdown"></div>
+    </div>
+    <div class="dp-section">
+      <h4>Kane County Portals</h4>
+      <div class="portal-links" id="dp-portals"></div>
+    </div>
+    <div class="dp-section">
+      <h4>Actions</h4>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="openCalcForProperty()">🧮 Run Deal Calculator</button>
+        <button class="btn btn-outline" style="width:100%;justify-content:center;" onclick="exportSingle('skiptrace')">📤 Skip Trace This Lead</button>
+        <button class="btn btn-green" style="width:100%;justify-content:center;" onclick="exportSingle('ghl')">⬇ Push to GHL</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- CALCULATOR MODAL -->
+<div class="modal-overlay" id="modal-calc">
+  <div class="modal" style="max-width:800px;">
+    <div class="modal-header">
+      <h2>🧮 Deal Calculator</h2>
+      <button class="modal-close" onclick="closeModal('calc')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="calc-grid">
+        <div>
+          <div class="calc-section">
+            <h3>📊 Property Values</h3>
+            <div class="form-row"><label class="form-label">After Repair Value (ARV) $</label><input class="form-input" id="c-arv" type="number" placeholder="250000" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Estimated Repair Cost $</label><input class="form-input" id="c-repair" type="number" placeholder="35000" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Asking Price / Current Value $</label><input class="form-input" id="c-asking" type="number" placeholder="180000" oninput="calcDeal()"/></div>
+          </div>
+          <div class="calc-section" style="margin-top:12px;">
+            <h3>💰 Financing & Costs</h3>
+            <div class="form-row"><label class="form-label">Closing Costs $</label><input class="form-input" id="c-closing" type="number" placeholder="5000" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Holding Costs (monthly) $</label><input class="form-input" id="c-holding" type="number" placeholder="1500" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Hold Period (months)</label><input class="form-input" id="c-holdmo" type="number" placeholder="4" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Assignment Fee / Profit Target $</label><input class="form-input" id="c-profit" type="number" placeholder="15000" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Buyer Discount % (MAO formula)</label><input class="form-input" id="c-discount" type="number" placeholder="70" oninput="calcDeal()"/></div>
+          </div>
+        </div>
+        <div>
+          <div class="calc-section">
+            <h3>📈 Results</h3>
+            <div class="result-row"><span class="result-label">ARV</span><span class="result-val accent" id="r-arv">$0</span></div>
+            <div class="result-row"><span class="result-label">Total Costs (repair+closing+holding)</span><span class="result-val" id="r-costs">$0</span></div>
+            <div class="result-row"><span class="result-label">MAO (70% Rule)</span><span class="result-val green" id="r-mao">$0</span></div>
+            <div class="result-row"><span class="result-label">Wholesale MAO (after fee)</span><span class="result-val green" id="r-wmao">$0</span></div>
+            <div class="result-row"><span class="result-label">Asking Price</span><span class="result-val" id="r-asking">$0</span></div>
+            <div class="result-row"><span class="result-label">Spread (Asking vs MAO)</span><span class="result-val" id="r-spread">$0</span></div>
+            <div class="result-row"><span class="result-label">Equity %</span><span class="result-val" id="r-equity">0%</span></div>
+            <div class="result-row"><span class="result-label">Deal Rating</span><span class="result-val" id="r-rating">--</span></div>
+          </div>
+          <div class="offer-box" id="offerBox">
+            <div class="offer-label">YOUR MAX OFFER</div>
+            <div class="offer-val" id="r-offer">$0</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.6);margin-top:4px" id="r-offer-note"></div>
+          </div>
+          <div class="calc-section" style="margin-top:12px;">
+            <h3>🏠 Rental Analysis</h3>
+            <div class="form-row"><label class="form-label">Monthly Rent $</label><input class="form-input" id="c-rent" type="number" placeholder="1800" oninput="calcDeal()"/></div>
+            <div class="form-row"><label class="form-label">Monthly Expenses (PITI+mgmt) $</label><input class="form-input" id="c-expenses" type="number" placeholder="1200" oninput="calcDeal()"/></div>
+            <div class="result-row"><span class="result-label">Monthly Cash Flow</span><span class="result-val" id="r-cf">$0</span></div>
+            <div class="result-row"><span class="result-label">Annual Cash Flow</span><span class="result-val" id="r-acf">$0</span></div>
+            <div class="result-row"><span class="result-label">Cap Rate</span><span class="result-val" id="r-cap">0%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COMP MODAL -->
+<div class="modal-overlay" id="modal-comp">
+  <div class="modal" style="max-width:900px;">
+    <div class="modal-header">
+      <h2>🏘 Comp Tool</h2>
+      <button class="modal-close" onclick="closeModal('comp')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="manual-alert">
+        <h4>⚠️ Manual Step Required — Read This First</h4>
+        <p>Automated MLS comps require a paid API (Redfin, Zillow, PropStream, BatchData). Here's how to comp for free right now:</p>
+        <ol>
+          <li>Go to <strong>Zillow.com</strong> or <strong>Redfin.com</strong> and search the subject property address.</li>
+          <li>Filter "Sold" homes within <strong>0.5 miles</strong>, same bed/bath range, sold in last <strong>6 months</strong>.</li>
+          <li>Pull 3–5 comps and enter them below manually.</li>
+          <li>OR use <strong>Kane County wEdge</strong> (linked below) to see last sale price by PIN.</li>
+        </ol>
+        <p style="margin-top:8px;">🔗 <a href="https://kaneil.devnetwedge.com/" target="_blank" style="color:#fde68a;">Kane County wEdge (Last Sale Data)</a>  |  <a href="https://www.zillow.com" target="_blank" style="color:#fde68a;">Zillow</a>  |  <a href="https://www.redfin.com" target="_blank" style="color:#fde68a;">Redfin</a></p>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;">
+        <div class="form-row"><label class="form-label">Subject Property Address</label><input class="form-input" id="comp-subject" placeholder="123 Main St, Elgin, IL"/></div>
+        <div class="form-row"><label class="form-label">Beds</label><input class="form-input" id="comp-beds" type="number" placeholder="3"/></div>
+        <div class="form-row"><label class="form-label">Sq Ft</label><input class="form-input" id="comp-sqft" type="number" placeholder="1400"/></div>
+      </div>
+      <div id="compCards">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;" id="compGrid">
+          <!-- comp cards injected -->
+        </div>
+      </div>
+      <button class="btn btn-outline" style="margin-top:12px;" onclick="addComp()">+ Add Comp</button>
+      <div class="calc-section" style="margin-top:16px;">
+        <h3>📊 ARV Summary</h3>
+        <div class="result-row"><span class="result-label">Average Sale Price</span><span class="result-val green" id="comp-avg">$0</span></div>
+        <div class="result-row"><span class="result-label">Average $/Sq Ft</span><span class="result-val" id="comp-psf">$0</span></div>
+        <div class="result-row"><span class="result-label">Estimated ARV (subject)</span><span class="result-val accent" id="comp-arv">$0</span></div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="sendToCalc()">→ Send ARV to Calculator</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PORTALS MODAL -->
+<div class="modal-overlay" id="modal-portals">
+  <div class="modal" style="max-width:900px;">
+    <div class="modal-header">
+      <h2>🔗 Kane County Data Portals</h2>
+      <button class="modal-close" onclick="closeModal('portals')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="manual-alert" style="margin-bottom:16px;">
+        <h4>⚠️ Automation Status Key</h4>
+        <p><span class="auto-badge">AUTO</span> = Dashboard can link/open directly    <span class="manual-badge">MANUAL</span> = You must visit and pull data yourself (no public API)</p>
+      </div>
+      <div class="portals-grid" id="portalsGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- GHL MODAL -->
+<div class="modal-overlay" id="modal-ghl">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal-header">
+      <h2>⬇ Export to GHL / Skip Trace</h2>
+      <button class="modal-close" onclick="closeModal('ghl')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="manual-alert" style="margin-bottom:16px;">
+        <h4>⚠️ How to Import into GoHighLevel (GHL)</h4>
+        <ol>
+          <li>Click <strong>"Download GHL CSV"</strong> below.</li>
+          <li>In GHL, go to <strong>Contacts → Import</strong>.</li>
+          <li>Upload the CSV file.</li>
+          <li>Map fields: First Name, Last Name, Address, City, State, Zip, Custom Fields (Score, Lead Type, Flags).</li>
+          <li>Assign to a pipeline/workflow as needed.</li>
+        </ol>
+        <p style="margin-top:8px;"><strong>For Skip Trace:</strong> Download the Skip Trace CSV and upload to BatchSkipTracing, PropStream, or DealMachine to append phone/email.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="form-row">
+          <label class="form-label">Export Filter</label>
+          <select class="form-input" id="export-filter">
+            <option value="all">All Records</option>
+            <option value="hot">Hot Leads Only (≥70)</option>
+            <option value="warm">Warm+ Leads (≥50)</option>
+            <option value="stacked">Stacked Leads Only</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Lead Type Filter</label>
+          <select class="form-input" id="export-type">
+            <option value="all">All Types</option>
+            <option value="LP">Lis Pendens</option>
+            <option value="FC">Foreclosure</option>
+            <option value="TAX">Tax Delinquent</option>
+            <option value="PROBATE">Probate</option>
+            <option value="SHERIFF">Sheriff Sale</option>
+          </select>
+        </div>
+        <button class="btn btn-green" style="justify-content:center;" onclick="exportCSV('ghl')">⬇ Download GHL CSV</button>
+        <button class="btn btn-outline" style="justify-content:center;" onclick="exportCSV('skiptrace')">📤 Download Skip Trace CSV</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal-header">
+      <h2>⬆ Import Data</h2>
+      <button class="modal-close" onclick="closeModal('import')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="manual-alert" style="margin-bottom:16px;">
+        <h4>⚠️ How to Get Data to Import</h4>
+        <p>Most Kane County portals don't have a public download API. Here's how to get data for each source:</p>
+        <ol>
+          <li><strong>Tax Delinquent List:</strong> Purchase from Kane County Treasurer ($100 fee). They email you a list. Save as CSV.</li>
+          <li><strong>Recorder (LP/MECH/LIEN):</strong> Go to lrs.kanecountyrecorder.net → Search by Doc Type → Export results (if available) or copy/paste into a spreadsheet.</li>
+          <li><strong>Sheriff Sale List:</strong> Download the PDF from kanesheriff.com → Use a PDF-to-CSV converter (Smallpdf, Adobe) → Import here.</li>
+          <li><strong>Court Records (FC/PR/EV):</strong> Search kanecoportal.co.kane.il.us → Export or manually copy results.</li>
+          <li><strong>Bulk Data:</strong> Submit a FOIA request at kanecountyil.nextrequest.com for bulk property/code/permit data.</li>
+        </ol>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Upload CSV File (any format — dashboard will auto-map columns)</label>
+        <input type="file" accept=".csv,.xlsx,.pdf" class="form-input" id="importFile" onchange="handleImport(this)"/>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Or paste CSV data directly:</label>
+        <textarea class="form-input" id="importPaste" rows="6" placeholder="PIN,Owner,Address,Type,Amount,Filed&#10;05-12-345-001,JOHN SMITH,123 Main St Elgin IL,LP,15000,2026-03-15"></textarea>
+      </div>
+      <button class="btn btn-primary" style="justify-content:center;width:100%;margin-top:8px;" onclick="importData()">⬆ Import Records</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// DATA ENGINE
+// ============================================================
+
+const PORTALS = [
+  { name: "Kane County GIS Portal", cat: "GIS / Parcel", url: "https://gistech.countyofkane.org/gisims/kanemap/kanegis4_agox.html", desc: "Parcel map, PIN search, buffer/mailing list tool", auto: false },
+  { name: "GIS Buffer / Mailing List", cat: "GIS / Parcel", url: "https://assessments.kanecountyil.gov/Pages/Buffer.aspx", desc: "Pull parcels within radius + export mailing addresses", auto: false },
+  { name: "Kane wEdge Property Tax Lookup", cat: "Tax / Assessment", url: "https://kaneil.devnetwedge.com/", desc: "Search by PIN, owner, address, sale criteria, tax year", auto: false },
+  { name: "Supervisor of Assessments", cat: "Tax / Assessment", url: "https://assessments.kanecountyil.gov/", desc: "Assessment office, exemptions, complaints", auto: false },
+  { name: "Kane County Treasurer", cat: "Tax Delinquency", url: "https://treasurer.kanecountyil.gov/", desc: "Tax sale packet, delinquent info, sold-tax info", auto: false },
+  { name: "Tax Sale Buyer Packet (PDF)", cat: "Tax Delinquency", url: "https://treasurer.kanecountyil.gov/Documents/Tax%20Sale%20Buyer%20Application%20Packet.pdf", desc: "Tax buyer application — $100 for delinquent list", auto: false },
+  { name: "Clerk Tax Redemption", cat: "Tax Delinquency", url: "https://clerk.kanecountyil.gov/TaxExtension/Pages/taxRedemption.aspx", desc: "Tax-sold/redemption status by PIN", auto: false },
+  { name: "Kane County Recorder", cat: "Land Records", url: "https://www.kanecountyrecorder.net/", desc: "Official land records office", auto: false },
+  { name: "Recorder — Search by Doc Type", cat: "Land Records", url: "https://lrs.kanecountyrecorder.net/search/criteria/DocType", desc: "LP, MECH, LIEN, deeds — best for motivated seller flags", auto: false },
+  { name: "Recorder — Search by Address", cat: "Land Records", url: "https://lrs.kanecountyrecorder.net/search/criteria/Address", desc: "All recorded docs against a property address", auto: false },
+  { name: "Recorder — Grantor/Grantee", cat: "Land Records", url: "https://lrs.kanecountyrecorder.net/search/criteria/Grantor", desc: "Search by owner, bank, trust, LLC, estate", auto: false },
+  { name: "Circuit Clerk Court Records", cat: "Court Records", url: "https://kanecoportal.co.kane.il.us/portal", desc: "FC, PR, GR, EV, TX, LM cases — Smart Search", auto: false },
+  { name: "16th Judicial Foreclosure Court", cat: "Court Records", url: "https://www.illinois16thjudicialcircuit.org/Pages/Foreclosure-Court.aspx", desc: "Foreclosure court info and case search", auto: false },
+  { name: "Sheriff Foreclosure Sales", cat: "Sheriff Sales", url: "https://www.kanesheriff.com/Pages/Civil-Warrants-Division.aspx", desc: "Upcoming sales, sold properties, surplus list", auto: false },
+  { name: "Upcoming Foreclosure Sale PDF", cat: "Sheriff Sales", url: "https://applications.kanecountyil.gov/foreclosures/foreclosures.pdf", desc: "Active scheduled foreclosure sale list", auto: true },
+  { name: "Sold Foreclosures PDF", cat: "Sheriff Sales", url: "https://applications.kanecountyil.gov/foreclosures/foreclosuressold.pdf", desc: "Recently sold foreclosure properties", auto: true },
+  { name: "Foreclosure Surplus List", cat: "Sheriff Sales", url: "https://www.kanesheriff.com/Documents/Foreclosures/foreclosureSurplus.pdf", desc: "Surplus funds — motivated seller opportunity", auto: true },
+  { name: "Kane CityView Permits Portal", cat: "Code / Permits", url: "https://cvportal.kanecountyil.gov/portalserver", desc: "Permit search, inspection status, property lookup", auto: false },
+  { name: "Kane FOIA Portal", cat: "FOIA / Bulk Data", url: "https://kanecountyil.nextrequest.com/", desc: "Request bulk code violations, permits, enforcement records", auto: false },
+  { name: "IDOR State Tax Lien Registry", cat: "State Liens", url: "https://tax.illinois.gov/programs/taxlienregistry.html", desc: "Illinois state tax liens filed/released by IDOR", auto: false },
+  { name: "IL SOS UCC / Federal Tax Lien", cat: "State Liens", url: "https://apps.ilsos.gov/uccsearch/", desc: "UCC and Federal Tax Lien filings", auto: false },
+  { name: "PACER Bankruptcy Search", cat: "Bankruptcy", url: "https://pcl.uscourts.gov/", desc: "Nationwide federal bankruptcy case lookup", auto: false },
+  { name: "Elgin Code Compliance", cat: "Municipal", url: "https://elginil.gov/2082/Code-Compliance", desc: "Code compliance, rental licensing, complaints", auto: false },
+  { name: "Aurora Property Standards", cat: "Municipal", url: "https://www.aurora.il.us/Property-and-Business/Property-Violations-and-Complaints", desc: "Property violations, vacant property registration", auto: false },
+  { name: "St. Charles Code Enforcement", cat: "Municipal", url: "https://www.stcharlesil.gov/Services/Code-Enforcement", desc: "Code complaints, violations, fines", auto: false },
+  { name: "Carpentersville Code Compliance", cat: "Municipal", url: "https://www.cville.org/538/Code-Compliance", desc: "Property maintenance, rental inspection program", auto: false },
+];
+
+// Scoring weights
+const SCORE_WEIGHTS = {
+  LP: 30,        // Lis Pendens — pre-foreclosure
+  FC: 35,        // Active foreclosure
+  SHERIFF: 40,   // Sheriff sale scheduled
+  TAX: 25,       // Tax delinquent
+  PROBATE: 28,   // Probate
+  MECH: 15,      // Mechanics lien
+  LIEN: 12,      // General lien
+  JUDGMENT: 18,  // Judgment
+  absentee: 15,  // Absentee owner
+  stacked: 20,   // Multiple flags
+  highEquity: 10,// High equity
+  recentFiled: 8,// Filed within 90 days
+};
+
+function calcScore(record) {
+  let score = SCORE_WEIGHTS[record.type] || 10;
+  if (record.absentee) score += SCORE_WEIGHTS.absentee;
+  if (record.stacked) score += SCORE_WEIGHTS.stacked;
+  if (record.equity === 'HIGH') score += SCORE_WEIGHTS.highEquity;
+  const filed = new Date(record.filed);
+  const now = new Date('2026-04-29');
+  const daysDiff = (now - filed) / (1000 * 60 * 60 * 24);
+  if (daysDiff <= 90) score += SCORE_WEIGHTS.recentFiled;
+  return Math.min(score, 100);
+}
+
+// Generate realistic Kane County sample data
+function generateSampleData() {
+  const types = ['LP','FC','TAX','JUDGMENT','LIEN','PROBATE','MECH','SHERIFF'];
+  const typeWeights = [15,20,30,8,12,5,5,5];
+  const streets = ['Randall Rd','Dundee Ave','Main St','Oak St','Elm Ave','Prairie St','Fox River Dr','Galena Blvd','Illinois Rte 25','Kautz Rd','Nesler Rd','Bowes Rd','Fabyan Pkwy','Kirk Rd','Orchard Rd'];
+  const cities = ['Elgin','Aurora','Carpentersville','St. Charles','Geneva','Batavia','Algonquin','South Elgin','West Dundee','East Dundee','Hampshire','Huntley','Pingree Grove'];
+  const firstNames = ['JAMES','MARIA','ROBERT','LINDA','MICHAEL','PATRICIA','WILLIAM','BARBARA','DAVID','ELIZABETH','RICHARD','JENNIFER','JOSEPH','MARGARET','THOMAS','DOROTHY','CHARLES','LISA','CHRISTOPHER','NANCY','DANIEL','KAREN','MATTHEW','BETTY','ANTHONY','HELEN','MARK','SANDRA','DONALD','DONNA'];
+  const lastNames = ['SMITH','JOHNSON','WILLIAMS','BROWN','JONES','GARCIA','MILLER','DAVIS','RODRIGUEZ','MARTINEZ','HERNANDEZ','LOPEZ','GONZALEZ','WILSON','ANDERSON','THOMAS','TAYLOR','MOORE','JACKSON','MARTIN','LEE','PEREZ','THOMPSON','WHITE','HARRIS','SANCHEZ','CLARK','RAMIREZ','LEWIS','ROBINSON'];
+  const docTypes = { LP:'L/P', FC:'FC', TAX:'TAX', JUDGMENT:'JDG', LIEN:'LIEN', PROBATE:'PR', MECH:'MECH', SHERIFF:'SHF' };
+  const equities = ['LOW','MED','HIGH'];
+
+  const records = [];
+  const total = 247;
+
+  function weightedRandom(arr, weights) {
+    const total = weights.reduce((a,b) => a+b, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < arr.length; i++) { r -= weights[i]; if (r <= 0) return arr[i]; }
+    return arr[arr.length-1];
+  }
+
+  for (let i = 0; i < total; i++) {
+    const type = weightedRandom(types, typeWeights);
+    const fn = firstNames[Math.floor(Math.random()*firstNames.length)];
+    const ln = lastNames[Math.floor(Math.random()*lastNames.length)];
+    const streetNum = Math.floor(Math.random()*9000)+100;
+    const street = streets[Math.floor(Math.random()*streets.length)];
+    const city = cities[Math.floor(Math.random()*cities.length)];
+    const zip = '601' + String(Math.floor(Math.random()*99)).padStart(2,'0');
+    const propAddr = `${streetNum} ${street}, ${city}, IL ${zip}`;
+    const absentee = Math.random() > 0.55;
+    const mailCity = absentee ? ['Chicago','Schaumburg','Naperville','Rockford','Joliet'][Math.floor(Math.random()*5)] : city;
+    const mailAddr = absentee ? `${Math.floor(Math.random()*9000)+100} ${streets[Math.floor(Math.random()*streets.length)]}, ${mailCity}, IL ${zip}` : propAddr;
+    const stacked = Math.random() > 0.7;
+    const equity = equities[Math.floor(Math.random()*equities.length)];
+    const daysAgo = Math.floor(Math.random()*365);
+    const filed = new Date('2026-04-29'); filed.setDate(filed.getDate()-daysAgo);
+    const filedStr = filed.toISOString().split('T')[0];
+    const amount = type === 'TAX' ? Math.floor(Math.random()*25000)+500 : type === 'FC' ? Math.floor(Math.random()*200000)+50000 : Math.floor(Math.random()*50000)+1000;
+    const pin = `${String(Math.floor(Math.random()*99)).padStart(2,'0')}-${String(Math.floor(Math.random()*99)).padStart(2,'0')}-${String(Math.floor(Math.random()*999)).padStart(3,'0')}-${String(Math.floor(Math.random()*999)).padStart(3,'0')}`;
+    const via = stacked ? ['GREENWOOD FOREST HOMEOWNERS','KINGFIELD HOMEOWNERS','AURORA BANK & TRUST','KANE COUNTY TREASURER','CIRCUIT COURT OF KANE'][Math.floor(Math.random()*5)] : null;
+
+    const record = { id: i+1, type, doc: docTypes[type], owner: `${fn} ${ln}`, via, propAddr, mailAddr, amount, filed: filedStr, pin, absentee, stacked, equity, city, zip };
+    record.score = calcScore(record);
+    records.push(record);
+  }
+  return records.sort((a,b) => b.score - a.score);
+}
+
+let allRecords = generateSampleData();
+let filteredRecords = [...allRecords];
+let currentPage = 1;
+let activeTypeFilter = 'all';
+let activeScoreFilter = 'all';
+let activeTabFilter = 'all';
+let selectedIds = new Set();
+let currentDetailRecord = null;
+let compCount = 0;
+
+// ============================================================
+// RENDER
+// ============================================================
+
+function updateCounts() {
+  const types = ['LP','FC','TAX','JUDGMENT','LIEN','PROBATE','MECH','SHERIFF'];
+  document.getElementById('cnt-all').textContent = allRecords.length;
+  types.forEach(t => {
+    const el = document.getElementById('cnt-'+t);
+    if (el) el.textContent = allRecords.filter(r=>r.type===t).length;
+    const leg = document.getElementById('leg-'+t);
+    if (leg) leg.textContent = allRecords.filter(r=>r.type===t).length;
+  });
+  const hot = allRecords.filter(r=>r.score>=70).length;
+  const warm = allRecords.filter(r=>r.score>=50&&r.score<70).length;
+  const active = allRecords.filter(r=>r.score>=30&&r.score<50).length;
+  document.getElementById('sf-all').textContent = allRecords.length;
+  document.getElementById('sf-hot').textContent = hot;
+  document.getElementById('sf-warm').textContent = warm;
+  document.getElementById('sf-active').textContent = active;
+  document.getElementById('sc-total').textContent = allRecords.length.toLocaleString();
+  document.getElementById('sc-hot').textContent = hot.toLocaleString();
+  document.getElementById('sc-warm').textContent = warm.toLocaleString();
+  document.getElementById('sc-addr').textContent = allRecords.filter(r=>r.propAddr).length.toLocaleString();
+  document.getElementById('taxCount').textContent = allRecords.filter(r=>r.type==='TAX').length;
+  document.getElementById('stackedCount').textContent = allRecords.filter(r=>r.stacked).length;
+}
+
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const sort = document.getElementById('sortSelect').value;
+  let records = [...allRecords];
+
+  if (activeTypeFilter !== 'all') records = records.filter(r => r.type === activeTypeFilter);
+  if (activeTabFilter !== 'all') records = records.filter(r => r.type === activeTabFilter);
+  if (activeScoreFilter === 'hot') records = records.filter(r => r.score >= 70);
+  else if (activeScoreFilter === 'warm') records = records.filter(r => r.score >= 50);
+  else if (activeScoreFilter === 'active') records = records.filter(r => r.score >= 30);
+
+  if (search) {
+    records = records.filter(r =>
+      r.owner.toLowerCase().includes(search) ||
+      r.propAddr.toLowerCase().includes(search) ||
+      r.pin.toLowerCase().includes(search) ||
+      r.type.toLowerCase().includes(search) ||
+      (r.via && r.via.toLowerCase().includes(search))
+    );
+  }
+
+  if (sort === 'score-desc') records.sort((a,b) => b.score - a.score);
+  else if (sort === 'score-asc') records.sort((a,b) => a.score - b.score);
+  else if (sort === 'date-desc') records.sort((a,b) => new Date(b.filed) - new Date(a.filed));
+  else if (sort === 'date-asc') records.sort((a,b) => new Date(a.filed) - new Date(b.filed));
+  else if (sort === 'amount-desc') records.sort((a,b) => b.amount - a.amount);
+
+  filteredRecords = records;
+  currentPage = 1;
+  renderTable();
+}
+
+function renderTable() {
+  const rowsPerPage = parseInt(document.getElementById('rowsPerPage').value);
+  const start = (currentPage - 1) * rowsPerPage;
+  const pageRecords = filteredRecords.slice(start, start + rowsPerPage);
+  const tbody = document.getElementById('tableBody');
+
+  document.getElementById('showingText').textContent = `Showing ${filteredRecords.length.toLocaleString()} of ${allRecords.length.toLocaleString()} records`;
+
+  tbody.innerHTML = pageRecords.map(r => {
+    const scoreClass = r.score >= 90 ? 'score-100' : r.score >= 70 ? 'score-high' : r.score >= 50 ? 'score-mid' : r.score >= 30 ? 'score-low' : 'score-cold';
+    const typeClass = 'type-' + r.type.toLowerCase();
+    const typeLabel = r.type === 'LP' ? '⚖ LIS PENDENS' : r.type === 'FC' ? '🏚 FORECLOSURE' : r.type === 'TAX' ? '💰 TAX DELINQ' : r.type === 'JUDGMENT' ? '⚖ JUDGMENT' : r.type === 'LIEN' ? '🔗 LIEN' : r.type === 'PROBATE' ? '📋 PROBATE' : r.type === 'MECH' ? '🔧 MECH LIEN' : '🔨 SHERIFF';
+    const flags = [];
+    if (r.stacked) flags.push('<span class="flag-chip stacked">STACKED</span>');
+    if (r.absentee) flags.push('<span class="flag-chip absentee">ABSENTEE</span>');
+    const daysAgo = Math.floor((new Date('2026-04-29') - new Date(r.filed)) / (1000*60*60*24));
+    if (daysAgo <= 30) flags.push('<span class="flag-chip new">NEW</span>');
+    if (r.score >= 70) flags.push('<span class="flag-chip hot">HOT</span>');
+    const checked = selectedIds.has(r.id) ? 'checked' : '';
+    const portalUrl = r.type === 'LP' || r.type === 'FC' || r.type === 'LIEN' || r.type === 'MECH' ? 'https://lrs.kanecountyrecorder.net/search/criteria/DocType' : r.type === 'TAX' ? 'https://kaneil.devnetwedge.com/' : r.type === 'PROBATE' ? 'https://kanecoportal.co.kane.il.us/portal' : r.type === 'SHERIFF' ? 'https://applications.kanecountyil.gov/foreclosures/foreclosures.pdf' : 'https://kaneil.devnetwedge.com/';
+    const portalLabel = r.type === 'LP' || r.type === 'MECH' || r.type === 'LIEN' ? 'RECORDER' : r.type === 'TAX' ? 'wEDGE' : r.type === 'PROBATE' ? 'COURT' : r.type === 'SHERIFF' ? 'SHERIFF' : 'wEDGE';
+    return `<tr onclick="openDetail(${r.id})" id="row-${r.id}">
+      <td class="checkbox-col" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleSelect(${r.id}, this)"/></td>
+      <td><div class="score-badge ${scoreClass}">${r.score}</div></td>
+      <td><span class="type-badge ${typeClass}">${typeLabel}</span>${r.via ? `<br><span style="font-size:9px;color:var(--muted)">via ${r.via.substring(0,20)}...</span>` : ''}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.doc}</td>
+      <td style="font-size:11px;white-space:nowrap">${r.filed}</td>
+      <td class="owner-cell"><div class="owner-name">${r.owner}</div>${r.equity ? `<span class="equity-badge equity-${r.equity.toLowerCase()}">${r.equity} EQUITY</span>` : ''}</td>
+      <td class="addr-cell"><div class="addr-main">${r.propAddr.split(',')[0]}</div><div class="addr-sub">${r.propAddr.split(',').slice(1).join(',').trim()}</div></td>
+      <td class="addr-cell"><div class="addr-main">${r.mailAddr.split(',')[0]}</div><div class="addr-sub">${r.mailAddr.split(',').slice(1).join(',').trim()}</div></td>
+      <td class="amount-cell">$${r.amount.toLocaleString()}</td>
+      <td><div class="flags-cell">${flags.join('')}</div></td>
+      <td style="font-size:10px;color:var(--muted);white-space:nowrap">${r.pin}</td>
+      <td><a class="doc-link" href="${portalUrl}" target="_blank" onclick="event.stopPropagation()">${portalLabel} ↗</a></td>
+    </tr>`;
+  }).join('');
+
+  renderPagination(rowsPerPage);
+}
+
+function renderPagination(rowsPerPage) {
+  const totalPages = Math.ceil(filteredRecords.length / rowsPerPage);
+  const container = document.getElementById('pageBtns');
+  let html = '';
+  const maxBtns = 7;
+  let start = Math.max(1, currentPage - 3);
+  let end = Math.min(totalPages, start + maxBtns - 1);
+  if (end - start < maxBtns - 1) start = Math.max(1, end - maxBtns + 1);
+  if (currentPage > 1) html += `<button class="page-btn" onclick="goPage(${currentPage-1})">‹</button>`;
+  for (let i = start; i <= end; i++) html += `<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  if (currentPage < totalPages) html += `<button class="page-btn" onclick="goPage(${currentPage+1})">›</button>`;
+  container.innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; renderTable(); }
+
+// ============================================================
+// FILTERS
+// ============================================================
+
+function filterType(type, el) {
+  activeTypeFilter = type;
+  document.querySelectorAll('.sidebar-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+}
+
+function filterScore(score, el) {
+  activeScoreFilter = score;
+  document.querySelectorAll('.score-filter').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+}
+
+function setTabFilter(type, el) {
+  activeTabFilter = type;
+  document.querySelectorAll('.filter-tab').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  applyFilters();
+}
+
+// ============================================================
+// SELECTION
+// ============================================================
+
+function toggleSelect(id, cb) {
+  if (cb.checked) selectedIds.add(id); else selectedIds.delete(id);
+  updateSelectedBar();
+}
+
+function toggleSelectAll(cb) {
+  const rowsPerPage = parseInt(document.getElementById('rowsPerPage').value);
+  const start = (currentPage - 1) * rowsPerPage;
+  const pageRecords = filteredRecords.slice(start, start + rowsPerPage);
+  pageRecords.forEach(r => { if (cb.checked) selectedIds.add(r.id); else selectedIds.delete(r.id); });
+  renderTable();
+  updateSelectedBar();
+}
+
+function updateSelectedBar() {
+  const bar = document.getElementById('selectedBar2');
+  const cnt = document.getElementById('selectedCount2');
+  if (selectedIds.size > 0) { bar.style.display = 'flex'; cnt.textContent = `${selectedIds.size} selected`; }
+  else { bar.style.display = 'none'; }
+}
+
+// ============================================================
+// DETAIL PANEL
+// ============================================================
+
+function openDetail(id) {
+  const r = allRecords.find(x => x.id === id);
+  if (!r) return;
+  currentDetailRecord = r;
+  const panel = document.getElementById('detailPanel');
+  panel.classList.add('open');
+  document.getElementById('dp-title').textContent = r.propAddr.split(',')[0];
+  document.getElementById('dp-score').textContent = r.score;
+  const ring = document.getElementById('dp-ring');
+  const color = r.score >= 70 ? 'var(--hot)' : r.score >= 50 ? 'var(--warm)' : 'var(--active)';
+  ring.style.borderColor = color;
+  document.getElementById('dp-score').style.color = color;
+  const typeClass = 'type-' + r.type.toLowerCase();
+  document.getElementById('dp-type-badge').innerHTML = `<span class="type-badge ${typeClass}" style="font-size:12px;padding:5px 12px;">${r.type}</span>`;
+  document.getElementById('dp-owner').textContent = r.owner;
+  document.getElementById('dp-addr').textContent = r.propAddr;
+  document.getElementById('dp-mail').textContent = r.mailAddr;
+  document.getElementById('dp-pin').textContent = r.pin;
+  document.getElementById('dp-filed').textContent = r.filed;
+  document.getElementById('dp-amount').textContent = '$' + r.amount.toLocaleString();
+  document.getElementById('dp-absentee').textContent = r.absentee ? '⚠️ YES — Mailing ≠ Property' : '✅ No';
+
+  // Score breakdown
+  const breakdown = [];
+  breakdown.push(`<div class="dp-row"><span class="dp-key">${r.type} base score</span><span class="dp-val">+${SCORE_WEIGHTS[r.type]||10}</span></div>`);
+  if (r.absentee) breakdown.push(`<div class="dp-row"><span class="dp-key">Absentee owner</span><span class="dp-val">+${SCORE_WEIGHTS.absentee}</span></div>`);
+  if (r.stacked) breakdown.push(`<div class="dp-row"><span class="dp-key">Stacked flags</span><span class="dp-val">+${SCORE_WEIGHTS.stacked}</span></div>`);
+  if (r.equity === 'HIGH') breakdown.push(`<div class="dp-row"><span class="dp-key">High equity</span><span class="dp-val">+${SCORE_WEIGHTS.highEquity}</span></div>`);
+  const daysAgo = Math.floor((new Date('2026-04-29') - new Date(r.filed)) / (1000*60*60*24));
+  if (daysAgo <= 90) breakdown.push(`<div class="dp-row"><span class="dp-key">Filed within 90 days</span><span class="dp-val">+${SCORE_WEIGHTS.recentFiled}</span></div>`);
+  breakdown.push(`<div class="dp-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:8px;"><span class="dp-key" style="font-weight:700;color:var(--text)">TOTAL SCORE</span><span class="dp-val" style="color:${color};font-size:16px;">${r.score}</span></div>`);
+  document.getElementById('dp-score-breakdown').innerHTML = breakdown.join('');
+
+  // Portal links
+  const portalLinks = [
+    { label: '🔍 wEdge Tax Lookup', url: `https://kaneil.devnetwedge.com/` },
+    { label: '📄 Recorder Doc Search', url: 'https://lrs.kanecountyrecorder.net/search/criteria/DocType' },
+    { label: '⚖ Court Records', url: 'https://kanecoportal.co.kane.il.us/portal' },
+    { label: '🗺 GIS Parcel Map', url: 'https://gistech.countyofkane.org/gisims/kanemap/kanegis4_agox.html' },
+    { label: '🔨 Sheriff Sales', url: 'https://www.kanesheriff.com/Pages/Civil-Warrants-Division.aspx' },
+  ];
+  document.getElementById('dp-portals').innerHTML = portalLinks.map(p => `<a class="portal-link-btn" href="${p.url}" target="_blank">${p.label} ↗</a>`).join('');
+}
+
+function closeDetail() { document.getElementById('detailPanel').classList.remove('open'); }
+
+function openCalcForProperty() {
+  if (currentDetailRecord) {
+    closeDetail();
+    openModal('calc');
+  }
+}
+
+// ============================================================
+// MODALS
+// ============================================================
+
+function openModal(name) {
+  document.getElementById('modal-'+name).classList.add('open');
+  if (name === 'portals') renderPortals();
+  if (name === 'comp') initComps();
+}
+
+function closeModal(name) { document.getElementById('modal-'+name).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ============================================================
+// PORTALS
+// ============================================================
+
+function renderPortals() {
+  const grid = document.getElementById('portalsGrid');
+  grid.innerHTML = PORTALS.map(p => `
+    <div class="portal-card">
+      <h4>${p.name} <span class="${p.auto ? 'auto-badge' : 'manual-badge'}">${p.auto ? 'AUTO' : 'MANUAL'}</span></h4>
+      <p>${p.desc}</p>
+      <a href="${p.url}" target="_blank">Open Portal ↗</a>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// CALCULATOR
+// ============================================================
+
+function calcDeal() {
+  const arv = parseFloat(document.getElementById('c-arv').value) || 0;
+  const repair = parseFloat(document.getElementById('c-repair').value) || 0;
+  const asking = parseFloat(document.getElementById('c-asking').value) || 0;
+  const closing = parseFloat(document.getElementById('c-closing').value) || 0;
+  const holding = parseFloat(document.getElementById('c-holding').value) || 0;
+  const holdmo = parseFloat(document.getElementById('c-holdmo').value) || 0;
+  const profit = parseFloat(document.getElementById('c-profit').value) || 0;
+  const discount = parseFloat(document.getElementById('c-discount').value) || 70;
+  const rent = parseFloat(document.getElementById('c-rent').value) || 0;
+  const expenses = parseFloat(document.getElementById('c-expenses').value) || 0;
+
+  const totalHolding = holding * holdmo;
+  const totalCosts = repair + closing + totalHolding;
+  const mao = (arv * (discount/100)) - repair - closing - totalHolding;
+  const wmao = mao - profit;
+  const spread = mao - asking;
+  const equity = arv > 0 ? ((arv - asking) / arv * 100) : 0;
+  const cf = rent - expenses;
+  const acf = cf * 12;
+  const capRate = asking > 0 ? (acf / asking * 100) : 0;
+
+  const fmt = v => v < 0 ? `-$${Math.abs(Math.round(v)).toLocaleString()}` : `$${Math.round(v).toLocaleString()}`;
+  const pct = v => v.toFixed(1) + '%';
+
+  document.getElementById('r-arv').textContent = fmt(arv);
+  document.getElementById('r-costs').textContent = fmt(totalCosts);
+  document.getElementById('r-mao').textContent = fmt(mao);
+  document.getElementById('r-wmao').textContent = fmt(wmao);
+  document.getElementById('r-asking').textContent = fmt(asking);
+  document.getElementById('r-spread').textContent = fmt(spread);
+  document.getElementById('r-spread').className = 'result-val ' + (spread >= 0 ? 'green' : 'red');
+  document.getElementById('r-equity').textContent = pct(equity);
+  document.getElementById('r-equity').className = 'result-val ' + (equity >= 30 ? 'green' : equity >= 15 ? '' : 'red');
+
+  let rating = '--';
+  if (arv > 0) {
+    if (spread >= 20000 && equity >= 30) rating = '🔥 GREAT DEAL';
+    else if (spread >= 0 && equity >= 20) rating = '✅ GOOD DEAL';
+    else if (spread >= -10000) rating = '⚠️ MARGINAL';
+    else rating = '❌ PASS';
+  }
+  document.getElementById('r-rating').textContent = rating;
+  document.getElementById('r-offer').textContent = fmt(wmao > 0 ? wmao : mao);
+  document.getElementById('r-offer-note').textContent = wmao > 0 ? `(includes $${profit.toLocaleString()} assignment fee)` : '(MAO — no assignment fee set)';
+  document.getElementById('r-cf').textContent = fmt(cf);
+  document.getElementById('r-cf').className = 'result-val ' + (cf >= 0 ? 'green' : 'red');
+  document.getElementById('r-acf').textContent = fmt(acf);
+  document.getElementById('r-acf').className = 'result-val ' + (acf >= 0 ? 'green' : 'red');
+  document.getElementById('r-cap').textContent = pct(capRate);
+}
+
+// ============================================================
+// COMP TOOL
+// ============================================================
+
+function initComps() {
+  if (compCount === 0) { addComp(); addComp(); addComp(); }
+}
+
+function addComp() {
+  compCount++;
+  const grid = document.getElementById('compGrid');
+  const card = document.createElement('div');
+  card.className = 'comp-card';
+  card.id = 'comp-card-' + compCount;
+  card.innerHTML = `
+    <div class="comp-addr">Comp #${compCount}</div>
+    <div class="form-row"><label class="form-label">Address</label><input class="form-input" placeholder="456 Oak St, Elgin, IL" oninput="updateComps()"/></div>
+    <div class="form-row"><label class="form-label">Sale Price $</label><input class="form-input comp-price-input" type="number" placeholder="220000" oninput="updateComps()"/></div>
+    <div class="form-row"><label class="form-label">Sq Ft</label><input class="form-input comp-sqft-input" type="number" placeholder="1350" oninput="updateComps()"/></div>
+    <div class="form-row"><label class="form-label">Sold Date</label><input class="form-input" type="date" oninput="updateComps()"/></div>
+  `;
+  grid.appendChild(card);
+}
+
+function updateComps() {
+  const prices = [...document.querySelectorAll('.comp-price-input')].map(i => parseFloat(i.value)||0).filter(v=>v>0);
+  const sqfts = [...document.querySelectorAll('.comp-sqft-input')].map(i => parseFloat(i.value)||0).filter(v=>v>0);
+  const avg = prices.length ? prices.reduce((a,b)=>a+b,0)/prices.length : 0;
+  const avgSqft = sqfts.length && prices.length ? prices.reduce((a,b)=>a+b,0)/sqfts.reduce((a,b)=>a+b,0) : 0;
+  const subjectSqft = parseFloat(document.getElementById('comp-sqft').value)||0;
+  const estArv = subjectSqft && avgSqft ? avgSqft * subjectSqft : avg;
+  const fmt = v => v > 0 ? `$${Math.round(v).toLocaleString()}` : '$0';
+  document.getElementById('comp-avg').textContent = fmt(avg);
+  document.getElementById('comp-psf').textContent = avgSqft > 0 ? `$${avgSqft.toFixed(2)}/sqft` : '$0';
+  document.getElementById('comp-arv').textContent = fmt(estArv);
+}
+
+function sendToCalc() {
+  const arvText = document.getElementById('comp-arv').textContent.replace(/[$,]/g,'');
+  const arv = parseFloat(arvText) || 0;
+  if (arv > 0) {
+    document.getElementById('c-arv').value = arv;
+    calcDeal();
+    closeModal('comp');
+    openModal('calc');
+    showToast('ARV sent to Calculator!');
+  } else {
+    showToast('Enter comp data first!');
+  }
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+
+function exportCSV(type) {
+  const filter = document.getElementById('export-filter') ? document.getElementById('export-filter').value : 'all';
+  const typeFilter = document.getElementById('export-type') ? document.getElementById('export-type').value : 'all';
+  let records = [...allRecords];
+  if (filter === 'hot') records = records.filter(r => r.score >= 70);
+  else if (filter === 'warm') records = records.filter(r => r.score >= 50);
+  else if (filter === 'stacked') records = records.filter(r => r.stacked);
+  if (typeFilter !== 'all') records = records.filter(r => r.type === typeFilter);
+  downloadCSV(records, type);
+  closeModal('ghl');
+  showToast(`${type === 'ghl' ? 'GHL' : 'Skip Trace'} CSV downloaded — ${records.length} records`);
+}
+
+function exportSelected(type) {
+  const records = allRecords.filter(r => selectedIds.has(r.id));
+  if (!records.length) { showToast('No records selected!'); return; }
+  downloadCSV(records, type);
+  showToast(`${type === 'ghl' ? 'GHL' : 'Skip Trace'} CSV — ${records.length} records`);
+}
+
+function exportSingle(type) {
+  if (!currentDetailRecord) return;
+  downloadCSV([currentDetailRecord], type);
+  showToast(`${type === 'ghl' ? 'GHL' : 'Skip Trace'} CSV — 1 record`);
+}
+
+function downloadCSV(records, type) {
+  let headers, rows;
+  if (type === 'ghl') {
+    headers = ['First Name','Last Name','Email','Phone','Address1','City','State','Zip','Lead Type','Score','Flags','PIN','Amount','Filed Date','Absentee','Equity'];
+    rows = records.map(r => {
+      const parts = r.owner.split(' ');
+      const flags = [r.stacked?'STACKED':'', r.absentee?'ABSENTEE':'', r.score>=70?'HOT':''].filter(Boolean).join('|');
+      return [parts[0]||'', parts.slice(1).join(' ')||'', '', '', r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.type, r.score, flags, r.pin, r.amount, r.filed, r.absentee?'YES':'NO', r.equity];
+    });
+  } else {
+    headers = ['Owner Full Name','Property Address','City','State','Zip','Mailing Address','PIN','Lead Type','Score','Amount','Filed Date','Absentee','Stacked','Equity'];
+    rows = records.map(r => [r.owner, r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.mailAddr, r.pin, r.type, r.score, r.amount, r.filed, r.absentee?'YES':'NO', r.stacked?'YES':'NO', r.equity]);
+  }
+  const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('
+');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `kane-county-${type}-${new Date().toISOString().split('T')[0]}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// IMPORT
+// ============================================================
+
+function handleImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('importPaste').value = e.target.result.substring(0, 5000);
+  };
+  reader.readAsText(file);
+}
+
+function importData() {
+  const raw = document.getElementById('importPaste').value.trim();
+  if (!raw) { showToast('No data to import!'); return; }
+  const lines = raw.split('
+').filter(l => l.trim());
+  if (lines.length < 2) { showToast('Need at least a header + 1 data row'); return; }
+  const headers = lines[0].split(',').map(h => h.replace(/"/g,'').trim().toLowerCase());
+  let imported = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const vals = lines[i].split(',').map(v => v.replace(/"/g,'').trim());
+    const obj = {};
+    headers.forEach((h,idx) => obj[h] = vals[idx]||'');
+    const type = (obj.type||obj['lead type']||'LIEN').toUpperCase().replace(' ','');
+    const validTypes = ['LP','FC','TAX','JUDGMENT','LIEN','PROBATE','MECH','SHERIFF'];
+    const finalType = validTypes.includes(type) ? type : 'LIEN';
+    const record = {
+      id: allRecords.length + imported + 1,
+      type: finalType,
+      doc: finalType,
+      owner: obj.owner || obj['owner full name'] || 'UNKNOWN OWNER',
+      via: null,
+      propAddr: obj.address || obj['property address'] || '',
+      mailAddr: obj['mailing address'] || obj.address || '',
+      amount: parseFloat(obj.amount)||0,
+      filed: obj.filed || obj['filed date'] || new Date().toISOString().split('T')[0],
+      pin: obj.pin || '',
+      absentee: (obj.absentee||'').toUpperCase() === 'YES',
+      stacked: (obj.stacked||'').toUpperCase() === 'YES',
+      equity: (obj.equity||'MED').toUpperCase(),
+      city: obj.city || '',
+      zip: obj.zip || '',
+    };
+    record.score = calcScore(record);
+    allRecords.push(record);
+    imported++;
+  }
+  allRecords.sort((a,b) => b.score - a.score);
+  filteredRecords = [...allRecords];
+  updateCounts();
+  applyFilters();
+  closeModal('import');
+  showToast(`✅ Imported ${imported} records!`);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+
+updateCounts();
+applyFilters();
+renderPortals();
+</script>
+</body>
+</html>

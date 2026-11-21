@@ -244,6 +244,40 @@
   .manual-alert p { font-size: 11px; color: #fef3c7; line-height: 1.6; }
   .manual-alert ol { font-size: 11px; color: #fef3c7; line-height: 1.8; padding-left: 16px; margin-top: 6px; }
 
+  /* VIEW TOGGLE + MAP */
+  .view-toggle { display: inline-flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; margin-left: auto; }
+  .view-toggle button { background: transparent; border: none; color: var(--muted); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .view-toggle button.active { background: var(--accent); color: #fff; }
+  .map-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: none; }
+  .map-wrap.show { display: block; }
+  .map-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .map-head .showing-text { flex: 1; min-width: 160px; }
+  .map-body { display: grid; grid-template-columns: 1fr 260px; }
+  .map-stage { position: relative; background: #0b0d13; overflow: hidden; touch-action: none; cursor: grab; }
+  .map-stage.dragging { cursor: grabbing; }
+  .map-stage svg { display: block; width: 100%; height: 640px; user-select: none; }
+  .map-ctrls { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .map-ctrls button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; }
+  .map-ctrls button:hover { background: var(--surface2); }
+  .map-legend { position: absolute; left: 10px; bottom: 10px; background: rgba(26,29,39,0.92); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 10px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .map-legend span { display: flex; align-items: center; gap: 6px; }
+  .map-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .map-tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0,0,0,0.5); display: none; max-width: 240px; z-index: 5; }
+  .map-tip b { color: #fff; }
+  .map-side { border-left: 1px solid var(--border); overflow-y: auto; max-height: 640px; }
+  .map-side h4 { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 14px 6px; }
+  .town-row { padding: 8px 14px; cursor: pointer; border-bottom: 1px solid rgba(46,50,80,0.5); }
+  .town-row:hover, .town-row.active { background: var(--surface2); }
+  .town-row-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+  .town-row-top small { color: var(--muted); font-weight: 500; }
+  .town-bar { height: 5px; border-radius: 3px; background: var(--surface2); margin-top: 5px; display: flex; overflow: hidden; }
+  .town-bar i { display: block; height: 100%; }
+  .map-note { font-size: 10px; color: var(--muted); padding: 10px 14px; line-height: 1.5; }
+  .pin { cursor: pointer; stroke: #0b0d13; }
+  .pin:hover, .pin.sel { stroke: #fff; }
+  .bubble { cursor: pointer; }
+  @media (max-width: 900px) { .map-body { grid-template-columns: 1fr; } .map-side { border-left: none; border-top: 1px solid var(--border); max-height: 320px; } .map-stage svg { height: 480px; } }
+
   /* RESPONSIVE */
   @media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } .detail-panel.open { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); min-width: 0; z-index: 200; box-shadow: -8px 0 30px rgba(0,0,0,0.5); } }
   @media (max-width: 768px) {
@@ -437,12 +471,49 @@
           <button class="filter-tab" onclick="setTabFilter('MECH', this)">Mech</button>
           <button class="filter-tab" onclick="setTabFilter('SHERIFF', this)">Sheriff</button>
         </div>
-        <button class="btn btn-outline" style="padding:5px 10px;font-size:11px;margin-left:auto" onclick="openModal('import')">⬆ Import Data</button>
+        <div class="view-toggle" role="tablist" aria-label="View">
+          <button id="vt-table" class="active" onclick="setView('table')">📋 Table</button>
+          <button id="vt-map" onclick="setView('map')">🗺 Map</button>
+        </div>
+        <button class="btn btn-outline" style="padding:5px 10px;font-size:11px;" onclick="openModal('import')">⬆ Import Data</button>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="map-wrap" id="mapWrap">
+      <div class="map-head">
+        <span class="showing-text" id="mapShowing">—</span>
+        <div class="view-toggle" style="margin-left:0">
+          <button id="mm-pins" class="active" onclick="setMapMode('pins')">● Pins</button>
+          <button id="mm-towns" onclick="setMapMode('towns')">◉ Town totals</button>
+        </div>
+      </div>
+      <div class="map-body">
+        <div class="map-stage" id="mapStage">
+          <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="Map of Kane County leads"></svg>
+          <div class="map-ctrls">
+            <button onclick="zoomMap(0.7)" aria-label="Zoom in">+</button>
+            <button onclick="zoomMap(1/0.7)" aria-label="Zoom out">−</button>
+            <button onclick="resetMap()" aria-label="Reset view" style="font-size:12px">⟲</button>
+          </div>
+          <div class="map-legend">
+            <span><i style="background:var(--hot)"></i>Hot ≥70</span>
+            <span><i style="background:var(--warm)"></i>Warm 50–69</span>
+            <span><i style="background:var(--active)"></i>Active 30–49</span>
+            <span><i style="background:#64748b"></i>Cold &lt;30</span>
+          </div>
+          <div class="map-tip" id="mapTip"></div>
+        </div>
+        <div class="map-side">
+          <h4>Towns by hot leads</h4>
+          <div id="townList"></div>
+          <div class="map-note" id="mapNote"></div>
+        </div>
       </div>
     </div>
 
     <!-- TABLE -->
-    <div class="table-wrap">
+    <div class="table-wrap" id="tableWrap">
       <div class="table-header">
         <span class="showing-text" id="showingText">Showing 0 of 0 records</span>
         <div id="selectedBar2" class="selected-bar" style="display:none">
@@ -721,7 +792,7 @@
         <textarea class="form-input" id="importPaste" rows="6" placeholder="PIN,Owner,Address,Type,Amount,Filed&#10;05-12-345-001,JOHN SMITH,123 Main St Elgin IL,LP,15000,2026-03-15"></textarea>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0;"><input type="checkbox" id="importReplaceSample" checked/> Remove sample rows when importing</label>
-      <p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Recognized columns: PIN, Owner, Address / Property Address, Mailing Address, City, Zip, Type / Lead Type / Doc Type, Amount, Filed / Filed Date, Absentee, Stacked, Equity. Imported rows are saved in this browser only.</p>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Recognized columns: PIN, Owner, Address / Property Address, Mailing Address, City, Zip, Lat / Lng (for exact map pins), Type / Lead Type / Doc Type, Amount, Filed / Filed Date, Absentee, Stacked, Equity. Imported rows are saved in this browser only.</p>
       <button class="btn btn-primary" style="justify-content:center;width:100%;margin-top:8px;" onclick="importData()">⬆ Import Records</button>
       <button class="btn btn-outline" style="justify-content:center;width:100%;margin-top:8px;" onclick="clearImported()">🗑 Delete all imported rows</button>
     </div>
@@ -854,6 +925,7 @@ function generateSampleData() {
 
 function nextId() { return allRecords.reduce((m, r) => Math.max(m, r.id), 0) + 1; }
 function saveImported() { store(STORE_KEY, allRecords.filter(r => !r.sample)); }
+let currentView = 'table', mapMode = 'pins', mapView = null, mapTownFilter = null;
 let allRecords = [
   ...(load(STORE_KEY) || []).map(r => ({ ...r, score: calcScore(r) })),
   ...(load(SAMPLE_OFF_KEY) ? [] : generateSampleData().map(r => ({ ...r, id: r.id + 1000000 }))),
@@ -975,6 +1047,7 @@ function renderTable() {
   }).join('');
 
   renderPagination(rowsPerPage);
+  if (currentView === 'map') renderMap();
 }
 
 function renderPagination(rowsPerPage) {
@@ -1398,6 +1471,8 @@ function importData() {
       equity: (pick(obj, 'equity') || 'MED').toUpperCase(),
       city: pick(obj, 'city') || (propAddr.split(',')[1] || '').trim(),
       zip: pick(obj, 'zip', 'zip code', 'zipcode') || ((propAddr.match(/\b\d{5}\b(?!.*\b\d{5}\b)/) || [''])[0]),
+      lat: parseFloat(pick(obj, 'lat', 'latitude')) || null,
+      lng: parseFloat(pick(obj, 'lng', 'lon', 'long', 'longitude')) || null,
     };
     record.score = calcScore(record);
     allRecords.push(record);
@@ -1452,6 +1527,200 @@ function showToast(msg) {
 updateCounts();
 applyFilters();
 renderPortals();
+
+// ============================================================
+// MAP VIEW
+// ============================================================
+// Simplified Kane County geometry (approximate) — drawn inline, no map service needed.
+const MAP_B = { w: -88.615, e: -88.225, n: 42.168, s: 41.712 };
+const COS_LAT = Math.cos(41.94 * Math.PI / 180);
+const MAP_K = 1400;
+const MAP_W = (MAP_B.e - MAP_B.w) * COS_LAT * MAP_K, MAP_H = (MAP_B.n - MAP_B.s) * MAP_K;
+function proj(lat, lng) { return [(lng - MAP_B.w) * COS_LAT * MAP_K, (MAP_B.n - lat) * MAP_K]; }
+const COUNTY = [[42.154,-88.601],[42.154,-88.238],[42.066,-88.262],[41.987,-88.263],[41.724,-88.262],[41.724,-88.602]];
+const FOX = [[42.168,-88.292],[42.150,-88.290],[42.121,-88.280],[42.099,-88.277],[42.070,-88.287],[42.037,-88.291],[41.995,-88.300],[41.955,-88.310],[41.914,-88.311],[41.887,-88.308],[41.850,-88.311],[41.806,-88.330],[41.760,-88.318],[41.730,-88.342],[41.712,-88.350]];
+const TOWNS = {
+  'Elgin':[42.037,-88.300], 'Aurora':[41.760,-88.320], 'Carpentersville':[42.121,-88.258], 'St. Charles':[41.914,-88.309],
+  'Geneva':[41.887,-88.305], 'Batavia':[41.850,-88.313], 'Algonquin':[42.150,-88.300], 'South Elgin':[41.994,-88.292],
+  'West Dundee':[42.098,-88.283], 'East Dundee':[42.099,-88.271], 'Hampshire':[42.098,-88.530], 'Huntley':[42.150,-88.428],
+  'Pingree Grove':[42.069,-88.414], 'North Aurora':[41.806,-88.327], 'Montgomery':[41.731,-88.346], 'Sugar Grove':[41.761,-88.444],
+  'Elburn':[41.892,-88.472], 'Gilberts':[42.103,-88.373], 'Maple Park':[41.908,-88.599], 'Burlington':[42.052,-88.546],
+  'Campton Hills':[41.935,-88.400], 'Sleepy Hollow':[42.094,-88.318], 'Big Rock':[41.764,-88.547], 'Kaneville':[41.835,-88.521],
+  'Virgil':[41.957,-88.580], 'Lily Lake':[41.948,-88.470], 'Wayne':[41.950,-88.245],
+};
+const TOWN_ALIASES = { 'saint charles':'St. Charles', 'st charles':'St. Charles', 'n aurora':'North Aurora', 'no aurora':'North Aurora', 's elgin':'South Elgin', 'w dundee':'West Dundee', 'e dundee':'East Dundee', 'dundee':'West Dundee', 'carpentersvlle':'Carpentersville', 'cville':'Carpentersville' };
+const ZIP_TOWN = { '60120':'Elgin','60121':'Elgin','60123':'Elgin','60124':'Elgin','60110':'Carpentersville','60118':'West Dundee','60102':'Algonquin','60174':'St. Charles','60175':'St. Charles','60134':'Geneva','60510':'Batavia','60502':'Aurora','60504':'Aurora','60505':'Aurora','60506':'Aurora','60507':'Aurora','60542':'North Aurora','60538':'Montgomery','60554':'Sugar Grove','60119':'Elburn','60136':'Gilberts','60140':'Hampshire','60142':'Huntley','60177':'South Elgin','60151':'Maple Park','60109':'Burlington','60511':'Big Rock','60144':'Kaneville','60184':'Wayne' };
+const TOWN_KEYS = Object.keys(TOWNS).map(t => [t.toLowerCase().replace(/[^a-z ]/g,''), t]).sort((a,b) => b[0].length - a[0].length);
+
+function townOf(r) {
+  const tryName = str => {
+    const n = String(str||'').toLowerCase().replace(/\./g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+    if (!n) return null;
+    for (const [a, t] of Object.entries(TOWN_ALIASES)) if (n === a) return t;
+    for (const [k, t] of TOWN_KEYS) if (n === k) return t;
+    return null;
+  };
+  let t = tryName(r.city);
+  if (!t) for (const part of String(r.propAddr||'').split(',').slice(1)) { t = tryName(part.replace(/\b(il|illinois)\b.*$/i,'')); if (t) break; }
+  if (!t && r.zip && ZIP_TOWN[r.zip]) t = ZIP_TOWN[r.zip];
+  if (!t) { const z = String(r.propAddr||'').match(/\b(60\d{3})\b/); if (z && ZIP_TOWN[z[1]]) t = ZIP_TOWN[z[1]]; }
+  return t;
+}
+function hash01(n, salt) { let x = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); }
+function placeOf(r) {
+  const lat = parseFloat(r.lat), lng = parseFloat(r.lng);
+  if (isFinite(lat) && isFinite(lng) && lat > MAP_B.s && lat < MAP_B.n && lng > MAP_B.w && lng < MAP_B.e) return { xy: proj(lat, lng), town: townOf(r), exact: true };
+  const town = townOf(r);
+  if (!town) return null;
+  const [cx, cy] = proj(...TOWNS[town]);
+  const big = { 'Elgin':1, 'Aurora':1 }[town] ? 34 : 18;
+  const a = hash01(r.id, 1) * Math.PI * 2, d = Math.sqrt(hash01(r.id, 2)) * big;
+  return { xy: [cx + Math.cos(a) * d, cy + Math.sin(a) * d], town, exact: false };
+}
+const tierColor = s => s >= 70 ? 'var(--hot)' : s >= 50 ? 'var(--warm)' : s >= 30 ? 'var(--active)' : '#64748b';
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('vt-table').classList.toggle('active', v === 'table');
+  document.getElementById('vt-map').classList.toggle('active', v === 'map');
+  document.getElementById('tableWrap').style.display = v === 'table' ? '' : 'none';
+  document.getElementById('mapWrap').classList.toggle('show', v === 'map');
+  store('kcpi-view', v);
+  if (v === 'map') renderMap();
+}
+function setMapMode(m) {
+  mapMode = m;
+  document.getElementById('mm-pins').classList.toggle('active', m === 'pins');
+  document.getElementById('mm-towns').classList.toggle('active', m === 'towns');
+  renderMap();
+}
+function resetMap() { mapView = { x: -20, y: -20, w: MAP_W + 40, h: MAP_H + 40 }; applyMapView(); }
+function applyMapView() {
+  const svg = document.getElementById('mapSvg');
+  svg.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.w} ${mapView.h}`);
+  const k = mapView.w / (MAP_W + 40);
+  svg.querySelectorAll('[data-r]').forEach(el => el.setAttribute('r', el.dataset.r * Math.max(k, 0.25)));
+  svg.querySelectorAll('[data-fs]').forEach(el => el.setAttribute('font-size', el.dataset.fs * Math.max(k, 0.3)));
+  svg.querySelectorAll('[data-sw]').forEach(el => el.setAttribute('stroke-width', el.dataset.sw * Math.max(k, 0.3)));
+}
+function zoomMap(f, cx, cy) {
+  if (!mapView) resetMap();
+  const nw = Math.min(Math.max(mapView.w * f, 40), MAP_W * 2), nh = nw * mapView.h / mapView.w;
+  cx = cx ?? mapView.x + mapView.w / 2; cy = cy ?? mapView.y + mapView.h / 2;
+  mapView = { x: cx - (cx - mapView.x) * nw / mapView.w, y: cy - (cy - mapView.y) * nh / mapView.h, w: nw, h: nh };
+  applyMapView();
+}
+
+function renderMap() {
+  if (!mapView) resetMap();
+  const svg = document.getElementById('mapSvg');
+  const pts = (arr) => arr.map(([la, ln]) => proj(la, ln).map(v => v.toFixed(1)).join(',')).join(' ');
+  const recs = mapTownFilter ? filteredRecords.filter(r => townOf(r) === mapTownFilter) : filteredRecords;
+  let html = `<polygon points="${pts(COUNTY)}" fill="#141824" stroke="#3b4266" data-sw="2" stroke-width="2" stroke-dasharray="6 4"/>`;
+  html += `<polyline points="${pts(FOX)}" fill="none" stroke="#1e40af" data-sw="4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`;
+  const [fx, fy] = proj(41.97, -88.318);
+  html += `<text x="${fx}" y="${fy}" fill="#3b5bdb" data-fs="10" font-size="10" font-style="italic" transform="rotate(-80 ${fx} ${fy})">Fox River</text>`;
+  const [kx, ky] = proj(42.148, -88.595);
+  html += `<text x="${kx}" y="${ky}" fill="#4b5375" data-fs="12" font-size="12" font-weight="700" letter-spacing="2">KANE COUNTY</text>`;
+
+  // per-town aggregates
+  const agg = {}; let unplaced = 0, exact = 0;
+  const placed = [];
+  recs.forEach(r => {
+    const pl = placeOf(r);
+    if (!pl) { unplaced++; return; }
+    if (pl.exact) exact++;
+    placed.push([r, pl]);
+    const t = pl.town || 'Other';
+    const a = agg[t] || (agg[t] = { n: 0, hot: 0, warm: 0, active: 0, cold: 0 });
+    a.n++; a[r.score >= 70 ? 'hot' : r.score >= 50 ? 'warm' : r.score >= 30 ? 'active' : 'cold']++;
+  });
+
+  let labels = '';
+  Object.entries(TOWNS).forEach(([t, ll]) => {
+    const [x, y] = proj(...ll);
+    const has = agg[t];
+    html += `<circle cx="${x}" cy="${y}" data-r="2" r="2" fill="${has ? '#94a3b8' : '#3b4266'}"/>`;
+    labels += `<text pointer-events="none" x="${x + 5}" y="${y - 5}" fill="${has ? '#cbd5e1' : '#4b5375'}" data-fs="${has ? 9 : 7}" font-size="${has ? 9 : 7}" font-weight="${has ? 600 : 400}" paint-order="stroke" stroke="#0b0d13" data-sw="3" stroke-width="3">${esc(t)}</text>`;
+  });
+
+  if (mapMode === 'pins') {
+    placed.sort((a, b) => a[0].score - b[0].score).forEach(([r, pl]) => {
+      html += `<circle class="pin" data-id="${r.id}" cx="${pl.xy[0].toFixed(1)}" cy="${pl.xy[1].toFixed(1)}" data-r="3.6" r="3.6" data-sw="1" stroke-width="1" fill="${tierColor(r.score)}" fill-opacity="0.9"/>`;
+    });
+  } else {
+    const max = Math.max(1, ...Object.values(agg).map(a => a.n));
+    Object.entries(agg).filter(([t]) => TOWNS[t]).sort((a, b) => b[1].n - a[1].n).forEach(([t, a]) => {
+      const [x, y] = proj(...TOWNS[t]);
+      const rad = 7 + 15 * Math.sqrt(a.n / max);
+      const col = a.hot / a.n >= 0.15 ? 'var(--hot)' : (a.hot + a.warm) / a.n >= 0.4 ? 'var(--warm)' : 'var(--active)';
+      html += `<g class="bubble" data-town="${esc(t)}"><circle cx="${x}" cy="${y}" data-r="${rad}" r="${rad}" fill="${col}" fill-opacity="0.28" stroke="${col}" data-sw="1.5" stroke-width="1.5"/>`;
+      html += `<text x="${x}" y="${y + 4}" text-anchor="middle" fill="#fff" data-fs="11" font-size="11" font-weight="800">${a.n}</text></g>`;
+    });
+  }
+  svg.innerHTML = html + labels;
+  applyMapView();
+
+  // side list
+  const towns = Object.entries(agg).sort((a, b) => b[1].hot - a[1].hot || b[1].warm - a[1].warm || b[1].n - a[1].n);
+  const maxN = Math.max(1, ...towns.map(([, a]) => a.n));
+  document.getElementById('townList').innerHTML = (mapTownFilter ? `<div class="town-row active" onclick="setTownFilter(null)"><div class="town-row-top">✕ Show all towns</div></div>` : '') +
+    (towns.length ? towns.map(([t, a]) => `<div class="town-row${t === mapTownFilter ? ' active' : ''}" onclick="setTownFilter(${JSON.stringify(t).replace(/"/g,'&quot;')})">
+      <div class="town-row-top"><span>${esc(t)}</span><small>🔥 ${a.hot} · ${a.n} total</small></div>
+      <div class="town-bar" style="width:${Math.max(8, 100 * a.n / maxN)}%"><i style="flex:${a.hot};background:var(--hot)"></i><i style="flex:${a.warm};background:var(--warm)"></i><i style="flex:${a.active};background:var(--active)"></i><i style="flex:${a.cold};background:#64748b"></i></div>
+    </div>`).join('') : '<div class="map-note">No leads match the current filters.</div>');
+  document.getElementById('mapShowing').textContent = `Mapping ${placed.length.toLocaleString()} of ${recs.length.toLocaleString()} filtered leads` + (mapTownFilter ? ` in ${mapTownFilter}` : '');
+  document.getElementById('mapNote').innerHTML = `Pins are placed by town or ZIP and spread around the town center${exact ? ` (${exact} placed exactly from Lat/Lng columns)` : ''}. Import <b>Lat</b> and <b>Lng</b> columns for exact positions.` +
+    (unplaced ? `<br><br>⚠️ <b>${unplaced}</b> lead${unplaced === 1 ? '' : 's'} couldn't be placed (no recognizable Kane County town or ZIP).` : '') +
+    `<br><br>County outline and river are simplified.`;
+}
+function setTownFilter(t) { mapTownFilter = t; renderMap(); }
+
+(function initMapInteractions() {
+  const stage = document.getElementById('mapStage'), svg = document.getElementById('mapSvg'), tip = document.getElementById('mapTip');
+  const toSvg = (cx, cy) => { const b = svg.getBoundingClientRect(); const s = Math.max(mapView.w / b.width, mapView.h / b.height); const ox = (b.width - mapView.w / s) / 2, oy = (b.height - mapView.h / s) / 2; return [mapView.x + (cx - b.left - ox) * s, mapView.y + (cy - b.top - oy) * s, s]; };
+  let drag = null, moved = false;
+  const ptrs = new Map(); let pinch = null;
+  stage.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = toSvg(e.clientX, e.clientY); zoomMap(e.deltaY > 0 ? 1.15 : 1/1.15, x, y); }, { passive: false });
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('.map-ctrls')) return;
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0]-b[0], a[1]-b[1]); drag = null; return; }
+    drag = { x: e.clientX, y: e.clientY, v: { ...mapView } }; moved = false;
+  });
+  window.addEventListener('pointermove', e => {
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0]-b[0], a[1]-b[1]); const [x, y] = toSvg((a[0]+b[0])/2, (a[1]+b[1])/2); zoomMap(pinch / d, x, y); pinch = d; moved = true; return; }
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { moved = true; stage.classList.add('dragging'); tip.style.display = 'none'; }
+    if (!moved) return;
+    const [, , s] = toSvg(0, 0);
+    mapView = { ...drag.v, x: drag.v.x - dx * s, y: drag.v.y - dy * s }; applyMapView();
+  });
+  const end = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; drag = null; stage.classList.remove('dragging'); };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  svg.addEventListener('click', e => {
+    if (moved) { moved = false; return; }
+    const pin = e.target.closest('.pin'); if (pin) { openDetail(+pin.dataset.id); return; }
+    const bub = e.target.closest('.bubble'); if (bub) setTownFilter(bub.dataset.town);
+  });
+  svg.addEventListener('pointerover', e => {
+    const pin = e.target.closest('.pin'), bub = e.target.closest('.bubble');
+    if (!pin && !bub) { tip.style.display = 'none'; return; }
+    if (pin) {
+      const r = allRecords.find(x => x.id === +pin.dataset.id); if (!r) return;
+      tip.innerHTML = `<b>${esc(r.propAddr.split(',')[0] || r.owner)}</b><br>${esc(r.owner)}<br>Score <b style="color:${tierColor(r.score)}">${r.score}</b> · ${esc(r.type)} · $${r.amount.toLocaleString()}<br><span style="color:var(--muted)">Click for details</span>`;
+    } else {
+      const t = bub.dataset.town; const rs = filteredRecords.filter(r => townOf(r) === t);
+      tip.innerHTML = `<b>${esc(t)}</b><br>${rs.length} leads · 🔥 ${rs.filter(r => r.score >= 70).length} hot<br><span style="color:var(--muted)">Click to filter</span>`;
+    }
+    const b = stage.getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - b.left + 12, b.width - 250) + 'px'; tip.style.top = (e.clientY - b.top + 12) + 'px'; tip.style.display = 'block';
+  });
+  stage.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+})();
+if (load('kcpi-view') === 'map') setView('map');
 </script>
 </body>
 </html>

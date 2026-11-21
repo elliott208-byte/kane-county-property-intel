@@ -245,8 +245,19 @@
   .manual-alert ol { font-size: 11px; color: #fef3c7; line-height: 1.8; padding-left: 16px; margin-top: 6px; }
 
   /* RESPONSIVE */
-  @media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } .detail-panel { display: none !important; } }
-  @media (max-width: 768px) { .sidebar { display: none; } .stat-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 1100px) { .stat-cards { grid-template-columns: repeat(3, 1fr); } .detail-panel.open { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); min-width: 0; z-index: 200; box-shadow: -8px 0 30px rgba(0,0,0,0.5); } }
+  @media (max-width: 768px) {
+    .sidebar { display: none; } .stat-cards { grid-template-columns: repeat(2, 1fr); }
+    .header { padding: 10px 16px; } .header-right .btn, .updated-badge { display: none; }
+    .toolbar { padding: 10px 16px; } .toolbar-right { margin-left: 0; }
+    .main { padding: 12px 16px; } .layout { height: auto; min-height: calc(100vh - 110px); }
+    .calc-grid { grid-template-columns: 1fr !important; }
+    #compGrid, .modal-body > div[style*="1fr 1fr 1fr"] { grid-template-columns: 1fr !important; }
+  }
+  .sample-banner { background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.4); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #bfdbfe; }
+  .sample-banner strong { color: #fff; }
+  .sample-banner .btn { padding: 5px 10px; font-size: 11px; }
+  .src-chip { display: inline-block; font-size: 8px; font-weight: 700; letter-spacing: .5px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: middle; background: rgba(148,163,184,0.15); color: var(--muted); }
 
   .checkbox-col { width: 32px; }
   input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
@@ -268,7 +279,7 @@
   <div class="header-right">
     <div class="updated-badge">
       <div class="live-dot"></div>
-      Updated Apr 29, 2026 — 12:02 PM
+      <span id="updatedText">Loading…</span>
     </div>
     <button class="btn btn-primary" onclick="openModal('ghl')">⬇ GHL CSV</button>
   </div>
@@ -356,6 +367,15 @@
   <!-- MAIN -->
   <div class="main" id="mainContent">
 
+    <!-- SAMPLE DATA BANNER -->
+    <div class="sample-banner" id="sampleBanner" style="display:none">
+      <span>🧪 <strong id="sampleCount">0</strong> rows are <strong>generated sample data</strong> (fake names &amp; addresses) for trying the tools. Import a real list from the Kane County portals to replace them.</span>
+      <span style="margin-left:auto;display:flex;gap:8px;">
+        <button class="btn btn-primary" onclick="openModal('import')">⬆ Import real data</button>
+        <button class="btn btn-outline" onclick="clearSample()">Remove sample rows</button>
+      </span>
+    </div>
+
     <!-- STAT CARDS -->
     <div class="stat-cards">
       <div class="stat-card">
@@ -376,7 +396,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-card-icon">📅</div>
-        <div><div class="stat-card-val" style="font-size:14px;color:#60a5fa">2026/04/01–<br>2026/04/29</div><div class="stat-card-label">Date Range</div></div>
+        <div><div class="stat-card-val" style="font-size:14px;color:#60a5fa" id="sc-range">—</div><div class="stat-card-label">Date Range</div></div>
       </div>
     </div>
 
@@ -693,14 +713,17 @@
         </ol>
       </div>
       <div class="form-row">
-        <label class="form-label">Upload CSV File (any format — dashboard will auto-map columns)</label>
-        <input type="file" accept=".csv,.xlsx,.pdf" class="form-input" id="importFile" onchange="handleImport(this)"/>
+        <label class="form-label">Upload CSV File (columns are auto-mapped by header name)</label>
+        <input type="file" accept=".csv,.txt" class="form-input" id="importFile" onchange="handleImport(this)"/>
       </div>
       <div class="form-row">
         <label class="form-label">Or paste CSV data directly:</label>
         <textarea class="form-input" id="importPaste" rows="6" placeholder="PIN,Owner,Address,Type,Amount,Filed&#10;05-12-345-001,JOHN SMITH,123 Main St Elgin IL,LP,15000,2026-03-15"></textarea>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0;"><input type="checkbox" id="importReplaceSample" checked/> Remove sample rows when importing</label>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Recognized columns: PIN, Owner, Address / Property Address, Mailing Address, City, Zip, Type / Lead Type / Doc Type, Amount, Filed / Filed Date, Absentee, Stacked, Equity. Imported rows are saved in this browser only.</p>
       <button class="btn btn-primary" style="justify-content:center;width:100%;margin-top:8px;" onclick="importData()">⬆ Import Records</button>
+      <button class="btn btn-outline" style="justify-content:center;width:100%;margin-top:8px;" onclick="clearImported()">🗑 Delete all imported rows</button>
     </div>
   </div>
 </div>
@@ -742,6 +765,16 @@ const PORTALS = [
   { name: "Carpentersville Code Compliance", cat: "Municipal", url: "https://www.cville.org/538/Code-Compliance", desc: "Property maintenance, rental inspection program", auto: false },
 ];
 
+const TODAY = new Date(new Date().toISOString().split('T')[0]);
+const STORE_KEY = 'kcpi-imported-v1';
+const SAMPLE_OFF_KEY = 'kcpi-sample-off-v1';
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function store(key, val) { try { if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function load(key) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+// Small seeded PRNG so the sample rows don't reshuffle on every reload
+let _seed = 20260429;
+function rand() { _seed = (_seed * 1664525 + 1013904223) % 4294967296; return _seed / 4294967296; }
+
 // Scoring weights
 const SCORE_WEIGHTS = {
   LP: 30,        // Lis Pendens — pre-foreclosure
@@ -764,7 +797,7 @@ function calcScore(record) {
   if (record.stacked) score += SCORE_WEIGHTS.stacked;
   if (record.equity === 'HIGH') score += SCORE_WEIGHTS.highEquity;
   const filed = new Date(record.filed);
-  const now = new Date('2026-04-29');
+  const now = TODAY;
   const daysDiff = (now - filed) / (1000 * 60 * 60 * 24);
   if (daysDiff <= 90) score += SCORE_WEIGHTS.recentFiled;
   return Math.min(score, 100);
@@ -786,40 +819,45 @@ function generateSampleData() {
 
   function weightedRandom(arr, weights) {
     const total = weights.reduce((a,b) => a+b, 0);
-    let r = Math.random() * total;
+    let r = rand() * total;
     for (let i = 0; i < arr.length; i++) { r -= weights[i]; if (r <= 0) return arr[i]; }
     return arr[arr.length-1];
   }
 
   for (let i = 0; i < total; i++) {
     const type = weightedRandom(types, typeWeights);
-    const fn = firstNames[Math.floor(Math.random()*firstNames.length)];
-    const ln = lastNames[Math.floor(Math.random()*lastNames.length)];
-    const streetNum = Math.floor(Math.random()*9000)+100;
-    const street = streets[Math.floor(Math.random()*streets.length)];
-    const city = cities[Math.floor(Math.random()*cities.length)];
-    const zip = '601' + String(Math.floor(Math.random()*99)).padStart(2,'0');
+    const fn = firstNames[Math.floor(rand()*firstNames.length)];
+    const ln = lastNames[Math.floor(rand()*lastNames.length)];
+    const streetNum = Math.floor(rand()*9000)+100;
+    const street = streets[Math.floor(rand()*streets.length)];
+    const city = cities[Math.floor(rand()*cities.length)];
+    const zip = '601' + String(Math.floor(rand()*99)).padStart(2,'0');
     const propAddr = `${streetNum} ${street}, ${city}, IL ${zip}`;
-    const absentee = Math.random() > 0.55;
-    const mailCity = absentee ? ['Chicago','Schaumburg','Naperville','Rockford','Joliet'][Math.floor(Math.random()*5)] : city;
-    const mailAddr = absentee ? `${Math.floor(Math.random()*9000)+100} ${streets[Math.floor(Math.random()*streets.length)]}, ${mailCity}, IL ${zip}` : propAddr;
-    const stacked = Math.random() > 0.7;
-    const equity = equities[Math.floor(Math.random()*equities.length)];
-    const daysAgo = Math.floor(Math.random()*365);
-    const filed = new Date('2026-04-29'); filed.setDate(filed.getDate()-daysAgo);
+    const absentee = rand() > 0.55;
+    const mailCity = absentee ? ['Chicago','Schaumburg','Naperville','Rockford','Joliet'][Math.floor(rand()*5)] : city;
+    const mailAddr = absentee ? `${Math.floor(rand()*9000)+100} ${streets[Math.floor(rand()*streets.length)]}, ${mailCity}, IL ${zip}` : propAddr;
+    const stacked = rand() > 0.7;
+    const equity = equities[Math.floor(rand()*equities.length)];
+    const daysAgo = Math.floor(rand()*365);
+    const filed = new Date(TODAY); filed.setDate(filed.getDate()-daysAgo);
     const filedStr = filed.toISOString().split('T')[0];
-    const amount = type === 'TAX' ? Math.floor(Math.random()*25000)+500 : type === 'FC' ? Math.floor(Math.random()*200000)+50000 : Math.floor(Math.random()*50000)+1000;
-    const pin = `${String(Math.floor(Math.random()*99)).padStart(2,'0')}-${String(Math.floor(Math.random()*99)).padStart(2,'0')}-${String(Math.floor(Math.random()*999)).padStart(3,'0')}-${String(Math.floor(Math.random()*999)).padStart(3,'0')}`;
-    const via = stacked ? ['GREENWOOD FOREST HOMEOWNERS','KINGFIELD HOMEOWNERS','AURORA BANK & TRUST','KANE COUNTY TREASURER','CIRCUIT COURT OF KANE'][Math.floor(Math.random()*5)] : null;
+    const amount = type === 'TAX' ? Math.floor(rand()*25000)+500 : type === 'FC' ? Math.floor(rand()*200000)+50000 : Math.floor(rand()*50000)+1000;
+    const pin = `${String(Math.floor(rand()*99)).padStart(2,'0')}-${String(Math.floor(rand()*99)).padStart(2,'0')}-${String(Math.floor(rand()*999)).padStart(3,'0')}-${String(Math.floor(rand()*999)).padStart(3,'0')}`;
+    const via = stacked ? ['GREENWOOD FOREST HOMEOWNERS','KINGFIELD HOMEOWNERS','AURORA BANK & TRUST','KANE COUNTY TREASURER','CIRCUIT COURT OF KANE'][Math.floor(rand()*5)] : null;
 
-    const record = { id: i+1, type, doc: docTypes[type], owner: `${fn} ${ln}`, via, propAddr, mailAddr, amount, filed: filedStr, pin, absentee, stacked, equity, city, zip };
+    const record = { id: i+1, sample: true, type, doc: docTypes[type], owner: `${fn} ${ln}`, via, propAddr, mailAddr, amount, filed: filedStr, pin, absentee, stacked, equity, city, zip };
     record.score = calcScore(record);
     records.push(record);
   }
   return records.sort((a,b) => b.score - a.score);
 }
 
-let allRecords = generateSampleData();
+function nextId() { return allRecords.reduce((m, r) => Math.max(m, r.id), 0) + 1; }
+function saveImported() { store(STORE_KEY, allRecords.filter(r => !r.sample)); }
+let allRecords = [
+  ...(load(STORE_KEY) || []).map(r => ({ ...r, score: calcScore(r) })),
+  ...(load(SAMPLE_OFF_KEY) ? [] : generateSampleData().map(r => ({ ...r, id: r.id + 1000000 }))),
+].sort((a,b) => b.score - a.score);
 let filteredRecords = [...allRecords];
 let currentPage = 1;
 let activeTypeFilter = 'all';
@@ -855,6 +893,13 @@ function updateCounts() {
   document.getElementById('sc-addr').textContent = allRecords.filter(r=>r.propAddr).length.toLocaleString();
   document.getElementById('taxCount').textContent = allRecords.filter(r=>r.type==='TAX').length;
   document.getElementById('stackedCount').textContent = allRecords.filter(r=>r.stacked).length;
+  const sampleN = allRecords.filter(r => r.sample).length;
+  document.getElementById('sampleBanner').style.display = sampleN ? 'flex' : 'none';
+  document.getElementById('sampleCount').textContent = sampleN;
+  const dates = allRecords.map(r => r.filed).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  document.getElementById('sc-range').innerHTML = dates.length ? `${dates[0].replace(/-/g,'/')}–<br>${dates[dates.length-1].replace(/-/g,'/')}` : '—';
+  const imp = allRecords.length - sampleN;
+  document.getElementById('updatedText').textContent = imp ? `${imp.toLocaleString()} imported record${imp===1?'':'s'}` : 'Sample data only';
 }
 
 function applyFilters() {
@@ -873,6 +918,8 @@ function applyFilters() {
       r.owner.toLowerCase().includes(search) ||
       r.propAddr.toLowerCase().includes(search) ||
       r.pin.toLowerCase().includes(search) ||
+      (r.mailAddr||'').toLowerCase().includes(search) ||
+      (r.doc||'').toLowerCase().includes(search) ||
       r.type.toLowerCase().includes(search) ||
       (r.via && r.via.toLowerCase().includes(search))
     );
@@ -886,6 +933,7 @@ function applyFilters() {
 
   filteredRecords = records;
   currentPage = 1;
+  document.getElementById('selectAll').checked = false;
   renderTable();
 }
 
@@ -904,7 +952,7 @@ function renderTable() {
     const flags = [];
     if (r.stacked) flags.push('<span class="flag-chip stacked">STACKED</span>');
     if (r.absentee) flags.push('<span class="flag-chip absentee">ABSENTEE</span>');
-    const daysAgo = Math.floor((new Date('2026-04-29') - new Date(r.filed)) / (1000*60*60*24));
+    const daysAgo = Math.floor((TODAY - new Date(r.filed)) / (1000*60*60*24));
     if (daysAgo <= 30) flags.push('<span class="flag-chip new">NEW</span>');
     if (r.score >= 70) flags.push('<span class="flag-chip hot">HOT</span>');
     const checked = selectedIds.has(r.id) ? 'checked' : '';
@@ -913,15 +961,15 @@ function renderTable() {
     return `<tr onclick="openDetail(${r.id})" id="row-${r.id}">
       <td class="checkbox-col" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleSelect(${r.id}, this)"/></td>
       <td><div class="score-badge ${scoreClass}">${r.score}</div></td>
-      <td><span class="type-badge ${typeClass}">${typeLabel}</span>${r.via ? `<br><span style="font-size:9px;color:var(--muted)">via ${r.via.substring(0,20)}...</span>` : ''}</td>
-      <td style="font-size:11px;color:var(--muted)">${r.doc}</td>
-      <td style="font-size:11px;white-space:nowrap">${r.filed}</td>
-      <td class="owner-cell"><div class="owner-name">${r.owner}</div>${r.equity ? `<span class="equity-badge equity-${r.equity.toLowerCase()}">${r.equity} EQUITY</span>` : ''}</td>
-      <td class="addr-cell"><div class="addr-main">${r.propAddr.split(',')[0]}</div><div class="addr-sub">${r.propAddr.split(',').slice(1).join(',').trim()}</div></td>
-      <td class="addr-cell"><div class="addr-main">${r.mailAddr.split(',')[0]}</div><div class="addr-sub">${r.mailAddr.split(',').slice(1).join(',').trim()}</div></td>
+      <td><span class="type-badge ${typeClass}">${typeLabel}</span>${r.via ? `<br><span style="font-size:9px;color:var(--muted)">via ${esc(r.via.substring(0,20))}...</span>` : ''}</td>
+      <td style="font-size:11px;color:var(--muted)">${esc(r.doc)}${r.sample ? '<span class="src-chip">SAMPLE</span>' : ''}</td>
+      <td style="font-size:11px;white-space:nowrap">${esc(r.filed)}</td>
+      <td class="owner-cell"><div class="owner-name">${esc(r.owner)}</div>${r.equity ? `<span class="equity-badge equity-${esc(r.equity.toLowerCase())}">${esc(r.equity)} EQUITY</span>` : ''}</td>
+      <td class="addr-cell"><div class="addr-main">${esc(r.propAddr.split(',')[0])}</div><div class="addr-sub">${esc(r.propAddr.split(',').slice(1).join(',').trim())}</div></td>
+      <td class="addr-cell"><div class="addr-main">${esc(r.mailAddr.split(',')[0])}</div><div class="addr-sub">${esc(r.mailAddr.split(',').slice(1).join(',').trim())}</div></td>
       <td class="amount-cell">$${r.amount.toLocaleString()}</td>
       <td><div class="flags-cell">${flags.join('')}</div></td>
-      <td style="font-size:10px;color:var(--muted);white-space:nowrap">${r.pin}</td>
+      <td style="font-size:10px;color:var(--muted);white-space:nowrap">${esc(r.pin)}</td>
       <td><a class="doc-link" href="${portalUrl}" target="_blank" onclick="event.stopPropagation()">${portalLabel} ↗</a></td>
     </tr>`;
   }).join('');
@@ -1002,17 +1050,18 @@ function updateSelectedBar() {
 function openDetail(id) {
   const r = allRecords.find(x => x.id === id);
   if (!r) return;
+  if (!r.propAddr) r.propAddr = '';
   currentDetailRecord = r;
   const panel = document.getElementById('detailPanel');
   panel.classList.add('open');
-  document.getElementById('dp-title').textContent = r.propAddr.split(',')[0];
+  document.getElementById('dp-title').textContent = r.propAddr.split(',')[0] || r.owner;
   document.getElementById('dp-score').textContent = r.score;
   const ring = document.getElementById('dp-ring');
   const color = r.score >= 70 ? 'var(--hot)' : r.score >= 50 ? 'var(--warm)' : 'var(--active)';
   ring.style.borderColor = color;
   document.getElementById('dp-score').style.color = color;
   const typeClass = 'type-' + r.type.toLowerCase();
-  document.getElementById('dp-type-badge').innerHTML = `<span class="type-badge ${typeClass}" style="font-size:12px;padding:5px 12px;">${r.type}</span>`;
+  document.getElementById('dp-type-badge').innerHTML = `<span class="type-badge ${typeClass}" style="font-size:12px;padding:5px 12px;">${esc(r.type)}</span>`;
   document.getElementById('dp-owner').textContent = r.owner;
   document.getElementById('dp-addr').textContent = r.propAddr;
   document.getElementById('dp-mail').textContent = r.mailAddr;
@@ -1027,7 +1076,7 @@ function openDetail(id) {
   if (r.absentee) breakdown.push(`<div class="dp-row"><span class="dp-key">Absentee owner</span><span class="dp-val">+${SCORE_WEIGHTS.absentee}</span></div>`);
   if (r.stacked) breakdown.push(`<div class="dp-row"><span class="dp-key">Stacked flags</span><span class="dp-val">+${SCORE_WEIGHTS.stacked}</span></div>`);
   if (r.equity === 'HIGH') breakdown.push(`<div class="dp-row"><span class="dp-key">High equity</span><span class="dp-val">+${SCORE_WEIGHTS.highEquity}</span></div>`);
-  const daysAgo = Math.floor((new Date('2026-04-29') - new Date(r.filed)) / (1000*60*60*24));
+  const daysAgo = Math.floor((TODAY - new Date(r.filed)) / (1000*60*60*24));
   if (daysAgo <= 90) breakdown.push(`<div class="dp-row"><span class="dp-key">Filed within 90 days</span><span class="dp-val">+${SCORE_WEIGHTS.recentFiled}</span></div>`);
   breakdown.push(`<div class="dp-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:8px;"><span class="dp-key" style="font-weight:700;color:var(--text)">TOTAL SCORE</span><span class="dp-val" style="color:${color};font-size:16px;">${r.score}</span></div>`);
   document.getElementById('dp-score-breakdown').innerHTML = breakdown.join('');
@@ -1049,6 +1098,7 @@ function openCalcForProperty() {
   if (currentDetailRecord) {
     closeDetail();
     openModal('calc');
+    showToast('Enter ARV & repairs for ' + (currentDetailRecord.propAddr.split(',')[0] || currentDetailRecord.owner));
   }
 }
 
@@ -1064,6 +1114,9 @@ function openModal(name) {
 
 function closeModal(name) { document.getElementById('modal-'+name).classList.remove('open'); }
 
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open')); closeDetail(); }
+});
 document.querySelectorAll('.modal-overlay').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
 });
@@ -1220,12 +1273,18 @@ function exportSingle(type) {
   showToast(`${type === 'ghl' ? 'GHL' : 'Skip Trace'} CSV — 1 record`);
 }
 
+// When hosted as a claude.ai artifact, file saves go through the downloads capability;
+// opened as a plain local file, the normal browser download is used.
+let downloadsApi = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then(d => { downloadsApi = d; }).catch(() => {});
+}
 function downloadCSV(records, type) {
   let headers, rows;
   if (type === 'ghl') {
     headers = ['First Name','Last Name','Email','Phone','Address1','City','State','Zip','Lead Type','Score','Flags','PIN','Amount','Filed Date','Absentee','Equity'];
     rows = records.map(r => {
-      const parts = r.owner.split(' ');
+      const parts = r.owner.includes(',') ? [r.owner.split(',').slice(1).join(' ').trim(), r.owner.split(',')[0].trim()].join(' ').split(/\s+/) : r.owner.split(/\s+/);
       const flags = [r.stacked?'STACKED':'', r.absentee?'ABSENTEE':'', r.score>=70?'HOT':''].filter(Boolean).join('|');
       return [parts[0]||'', parts.slice(1).join(' ')||'', '', '', r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.type, r.score, flags, r.pin, r.amount, r.filed, r.absentee?'YES':'NO', r.equity];
     });
@@ -1233,12 +1292,18 @@ function downloadCSV(records, type) {
     headers = ['Owner Full Name','Property Address','City','State','Zip','Mailing Address','PIN','Lead Type','Score','Amount','Filed Date','Absentee','Stacked','Equity'];
     rows = records.map(r => [r.owner, r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.mailAddr, r.pin, r.type, r.score, r.amount, r.filed, r.absentee?'YES':'NO', r.stacked?'YES':'NO', r.equity]);
   }
-  const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('
-');
+  const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv'});
+  const filename = `kane-county-${type}-${new Date().toISOString().split('T')[0]}.csv`;
+  if (downloadsApi) {
+    downloadsApi.save({ filename, data: blob }).catch(err => {
+      if (err && err.code !== 'declined') showToast('Download unavailable here (' + (err.code || 'error') + ')');
+    });
+    return;
+  }
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `kane-county-${type}-${new Date().toISOString().split('T')[0]}.csv`; a.click();
-  URL.revokeObjectURL(url);
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ============================================================
@@ -1250,53 +1315,123 @@ function handleImport(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = e => {
-    document.getElementById('importPaste').value = e.target.result.substring(0, 5000);
+    document.getElementById('importPaste').value = e.target.result;
+    showToast(`Loaded ${file.name} — click Import Records`);
   };
   reader.readAsText(file);
 }
 
+function parseCSV(text) {
+  const rows = []; let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i+1] === '"') { field += '"'; i++; }
+      else if (c === '"') q = false;
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.some(v => v.trim())) rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  row.push(field); if (row.some(v => v.trim())) rows.push(row);
+  return rows;
+}
+
+const TYPE_ALIASES = {
+  LP:'LP', 'L/P':'LP', LISPENDENS:'LP', PREFORECLOSURE:'LP',
+  FC:'FC', FORECLOSURE:'FC', CH:'FC',
+  TAX:'TAX', TAXDELINQUENT:'TAX', DELINQUENT:'TAX', TAXSALE:'TAX',
+  JUDGMENT:'JUDGMENT', JUDGEMENT:'JUDGMENT', JDG:'JUDGMENT', JUD:'JUDGMENT',
+  LIEN:'LIEN', TAXLIEN:'LIEN', FEDERALTAXLIEN:'LIEN', STATETAXLIEN:'LIEN',
+  PROBATE:'PROBATE', PR:'PROBATE', ESTATE:'PROBATE',
+  MECH:'MECH', MECHANICSLIEN:'MECH', MECHANICLIEN:'MECH', ML:'MECH',
+  SHERIFF:'SHERIFF', SHERIFFSALE:'SHERIFF', SHF:'SHERIFF',
+};
+function normType(t) { return TYPE_ALIASES[String(t||'').toUpperCase().replace(/[^A-Z/]/g,'')] || TYPE_ALIASES[String(t||'').toUpperCase().replace(/[^A-Z]/g,'')] || null; }
+function normDate(d) {
+  d = String(d||'').trim(); if (!d) return TODAY.toISOString().split('T')[0];
+  let m = d.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);
+  if (m) { const y = m[3].length === 2 ? '20'+m[3] : m[3]; return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`; }
+  m = d.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  const dt = new Date(d); return isNaN(dt) ? TODAY.toISOString().split('T')[0] : dt.toISOString().split('T')[0];
+}
+const yes = v => ['YES','Y','TRUE','1','X'].includes(String(v||'').trim().toUpperCase());
+
 function importData() {
   const raw = document.getElementById('importPaste').value.trim();
   if (!raw) { showToast('No data to import!'); return; }
-  const lines = raw.split('
-').filter(l => l.trim());
+  const lines = parseCSV(raw);
   if (lines.length < 2) { showToast('Need at least a header + 1 data row'); return; }
-  const headers = lines[0].split(',').map(h => h.replace(/"/g,'').trim().toLowerCase());
-  let imported = 0;
+  const headers = lines[0].map(h => h.trim().toLowerCase().replace(/\s+/g,' '));
+  const pick = (obj, ...keys) => { for (const k of keys) if (obj[k]) return obj[k]; return ''; };
+  if (document.getElementById('importReplaceSample').checked) {
+    allRecords = allRecords.filter(r => !r.sample); store(SAMPLE_OFF_KEY, true);
+  }
+  let id = nextId(), imported = 0, defaulted = 0;
   for (let i = 1; i < lines.length; i++) {
-    const vals = lines[i].split(',').map(v => v.replace(/"/g,'').trim());
     const obj = {};
-    headers.forEach((h,idx) => obj[h] = vals[idx]||'');
-    const type = (obj.type||obj['lead type']||'LIEN').toUpperCase().replace(' ','');
-    const validTypes = ['LP','FC','TAX','JUDGMENT','LIEN','PROBATE','MECH','SHERIFF'];
-    const finalType = validTypes.includes(type) ? type : 'LIEN';
+    headers.forEach((h,idx) => obj[h] = (lines[i][idx]||'').trim());
+    let type = normType(pick(obj, 'type', 'lead type', 'doc type', 'document type', 'case type'));
+    if (!type) { type = 'LIEN'; defaulted++; }
+    const propAddr = pick(obj, 'address', 'property address', 'site address', 'property');
+    const mailAddr = pick(obj, 'mailing address', 'mail address', 'owner address') || propAddr;
+    const absent = pick(obj, 'absentee');
     const record = {
-      id: allRecords.length + imported + 1,
-      type: finalType,
-      doc: finalType,
-      owner: obj.owner || obj['owner full name'] || 'UNKNOWN OWNER',
-      via: null,
-      propAddr: obj.address || obj['property address'] || '',
-      mailAddr: obj['mailing address'] || obj.address || '',
-      amount: parseFloat(obj.amount)||0,
-      filed: obj.filed || obj['filed date'] || new Date().toISOString().split('T')[0],
-      pin: obj.pin || '',
-      absentee: (obj.absentee||'').toUpperCase() === 'YES',
-      stacked: (obj.stacked||'').toUpperCase() === 'YES',
-      equity: (obj.equity||'MED').toUpperCase(),
-      city: obj.city || '',
-      zip: obj.zip || '',
+      id: id++,
+      type,
+      doc: pick(obj, 'doc', 'doc number', 'document number', 'case number', 'doc #') || type,
+      owner: (pick(obj, 'owner', 'owner full name', 'owner name', 'grantor', 'name', 'defendant') || 'UNKNOWN OWNER').toUpperCase(),
+      via: pick(obj, 'via', 'grantee', 'plaintiff', 'creditor') || null,
+      propAddr,
+      mailAddr,
+      amount: parseFloat(String(pick(obj, 'amount', 'balance', 'amount due', 'judgment amount')).replace(/[$,]/g,'')) || 0,
+      filed: normDate(pick(obj, 'filed', 'filed date', 'recorded', 'recorded date', 'date', 'sale date')),
+      pin: pick(obj, 'pin', 'parcel', 'parcel number', 'pin number'),
+      absentee: absent ? yes(absent) : (!!mailAddr && !!propAddr && mailAddr.toLowerCase() !== propAddr.toLowerCase()),
+      stacked: yes(pick(obj, 'stacked')),
+      equity: (pick(obj, 'equity') || 'MED').toUpperCase(),
+      city: pick(obj, 'city') || (propAddr.split(',')[1] || '').trim(),
+      zip: pick(obj, 'zip', 'zip code', 'zipcode') || ((propAddr.match(/\b\d{5}\b(?!.*\b\d{5}\b)/) || [''])[0]),
     };
     record.score = calcScore(record);
     allRecords.push(record);
     imported++;
   }
+  // Auto-flag "stacked" when a PIN or address appears on more than one real record
+  const keyOf = r => (r.pin || r.propAddr.split(',')[0]).trim().toLowerCase();
+  const counts = {};
+  allRecords.filter(r => !r.sample).forEach(r => { const k = keyOf(r); if (k) counts[k] = (counts[k]||0) + 1; });
+  allRecords.filter(r => !r.sample).forEach(r => { if (counts[keyOf(r)] > 1) { r.stacked = true; r.score = calcScore(r); } });
   allRecords.sort((a,b) => b.score - a.score);
-  filteredRecords = [...allRecords];
+  saveImported();
   updateCounts();
   applyFilters();
   closeModal('import');
-  showToast(`✅ Imported ${imported} records!`);
+  document.getElementById('importPaste').value = '';
+  showToast(`✅ Imported ${imported} records` + (defaulted ? ` (${defaulted} with unknown type → LIEN)` : ''));
+}
+
+function clearSample() {
+  allRecords = allRecords.filter(r => !r.sample);
+  store(SAMPLE_OFF_KEY, true);
+  selectedIds.clear(); updateSelectedBar();
+  updateCounts(); applyFilters();
+  showToast('Sample rows removed');
+}
+function clearImported() {
+  if (!confirm('Delete all imported rows from this browser?')) return;
+  allRecords = allRecords.filter(r => r.sample);
+  store(STORE_KEY, null);
+  if (!allRecords.length) { store(SAMPLE_OFF_KEY, null); allRecords = generateSampleData().map(r => ({ ...r, id: r.id + 1000000 })); }
+  selectedIds.clear(); updateSelectedBar();
+  updateCounts(); applyFilters(); closeModal('import');
+  showToast('Imported rows deleted');
 }
 
 // ============================================================

@@ -401,12 +401,11 @@
   <!-- MAIN -->
   <div class="main" id="mainContent">
 
-    <!-- SAMPLE DATA BANNER -->
-    <div class="sample-banner" id="sampleBanner" style="display:none">
-      <span>🧪 <strong id="sampleCount">0</strong> rows are <strong>generated sample data</strong> (fake names &amp; addresses) for trying the tools. Import a real list from the Kane County portals to replace them.</span>
+    <!-- DATA SOURCE BANNER -->
+    <div class="sample-banner" id="sourceBanner">
+      <span id="sourceText">Loading data…</span>
       <span style="margin-left:auto;display:flex;gap:8px;">
-        <button class="btn btn-primary" onclick="openModal('import')">⬆ Import real data</button>
-        <button class="btn btn-outline" onclick="clearSample()">Remove sample rows</button>
+        <button class="btn btn-outline" onclick="openModal('import')">⬆ Add your own list</button>
       </span>
     </div>
 
@@ -580,6 +579,7 @@
       <div class="dp-row"><span class="dp-key">Filed Date</span><span class="dp-val" id="dp-filed">--</span></div>
       <div class="dp-row"><span class="dp-key">Amount</span><span class="dp-val" id="dp-amount">--</span></div>
       <div class="dp-row"><span class="dp-key">Absentee Owner</span><span class="dp-val" id="dp-absentee">--</span></div>
+      <div id="dp-extra"></div>
     </div>
     <div class="dp-section">
       <h4>Score Breakdown</h4>
@@ -791,7 +791,6 @@
         <label class="form-label">Or paste CSV data directly:</label>
         <textarea class="form-input" id="importPaste" rows="6" placeholder="PIN,Owner,Address,Type,Amount,Filed&#10;05-12-345-001,JOHN SMITH,123 Main St Elgin IL,LP,15000,2026-03-15"></textarea>
       </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0;"><input type="checkbox" id="importReplaceSample" checked/> Remove sample rows when importing</label>
       <p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Recognized columns: PIN, Owner, Address / Property Address, Mailing Address, City, Zip, Lat / Lng (for exact map pins), Type / Lead Type / Doc Type, Amount, Filed / Filed Date, Absentee, Stacked, Equity. Imported rows are saved in this browser only.</p>
       <button class="btn btn-primary" style="justify-content:center;width:100%;margin-top:8px;" onclick="importData()">⬆ Import Records</button>
       <button class="btn btn-outline" style="justify-content:center;width:100%;margin-top:8px;" onclick="clearImported()">🗑 Delete all imported rows</button>
@@ -802,6 +801,7 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<script id="lead-data" type="application/json">{"meta":null,"leads":[]}</script>
 <script>
 // ============================================================
 // DATA ENGINE
@@ -838,13 +838,9 @@ const PORTALS = [
 
 const TODAY = new Date(new Date().toISOString().split('T')[0]);
 const STORE_KEY = 'kcpi-imported-v1';
-const SAMPLE_OFF_KEY = 'kcpi-sample-off-v1';
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function store(key, val) { try { if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 function load(key) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-// Small seeded PRNG so the sample rows don't reshuffle on every reload
-let _seed = 20260429;
-function rand() { _seed = (_seed * 1664525 + 1013904223) % 4294967296; return _seed / 4294967296; }
 
 // Scoring weights
 const SCORE_WEIGHTS = {
@@ -860,8 +856,11 @@ const SCORE_WEIGHTS = {
   stacked: 20,   // Multiple flags
   highEquity: 10,// High equity
   recentFiled: 8,// Filed within 90 days
+  saleSoon: 25,  // Sheriff sale within 30 days
+  saleLater: 15, // Sheriff sale within 31-60 days
 };
 
+function saleDays(r) { return r.saleDate ? Math.round((new Date(r.saleDate + 'T12:00:00') - TODAY) / 864e5) : null; }
 function calcScore(record) {
   let score = SCORE_WEIGHTS[record.type] || 10;
   if (record.absentee) score += SCORE_WEIGHTS.absentee;
@@ -870,65 +869,21 @@ function calcScore(record) {
   const filed = new Date(record.filed);
   const now = TODAY;
   const daysDiff = (now - filed) / (1000 * 60 * 60 * 24);
-  if (daysDiff <= 90) score += SCORE_WEIGHTS.recentFiled;
+  if (daysDiff >= 0 && daysDiff <= 90) score += SCORE_WEIGHTS.recentFiled;
+  const sd = saleDays(record);
+  if (sd !== null && sd >= 0) score += sd <= 30 ? SCORE_WEIGHTS.saleSoon : sd <= 60 ? SCORE_WEIGHTS.saleLater : 0;
   return Math.min(score, 100);
 }
 
-// Generate realistic Kane County sample data
-function generateSampleData() {
-  const types = ['LP','FC','TAX','JUDGMENT','LIEN','PROBATE','MECH','SHERIFF'];
-  const typeWeights = [15,20,30,8,12,5,5,5];
-  const streets = ['Randall Rd','Dundee Ave','Main St','Oak St','Elm Ave','Prairie St','Fox River Dr','Galena Blvd','Illinois Rte 25','Kautz Rd','Nesler Rd','Bowes Rd','Fabyan Pkwy','Kirk Rd','Orchard Rd'];
-  const cities = ['Elgin','Aurora','Carpentersville','St. Charles','Geneva','Batavia','Algonquin','South Elgin','West Dundee','East Dundee','Hampshire','Huntley','Pingree Grove'];
-  const firstNames = ['JAMES','MARIA','ROBERT','LINDA','MICHAEL','PATRICIA','WILLIAM','BARBARA','DAVID','ELIZABETH','RICHARD','JENNIFER','JOSEPH','MARGARET','THOMAS','DOROTHY','CHARLES','LISA','CHRISTOPHER','NANCY','DANIEL','KAREN','MATTHEW','BETTY','ANTHONY','HELEN','MARK','SANDRA','DONALD','DONNA'];
-  const lastNames = ['SMITH','JOHNSON','WILLIAMS','BROWN','JONES','GARCIA','MILLER','DAVIS','RODRIGUEZ','MARTINEZ','HERNANDEZ','LOPEZ','GONZALEZ','WILSON','ANDERSON','THOMAS','TAYLOR','MOORE','JACKSON','MARTIN','LEE','PEREZ','THOMPSON','WHITE','HARRIS','SANCHEZ','CLARK','RAMIREZ','LEWIS','ROBINSON'];
-  const docTypes = { LP:'L/P', FC:'FC', TAX:'TAX', JUDGMENT:'JDG', LIEN:'LIEN', PROBATE:'PR', MECH:'MECH', SHERIFF:'SHF' };
-  const equities = ['LOW','MED','HIGH'];
-
-  const records = [];
-  const total = 247;
-
-  function weightedRandom(arr, weights) {
-    const total = weights.reduce((a,b) => a+b, 0);
-    let r = rand() * total;
-    for (let i = 0; i < arr.length; i++) { r -= weights[i]; if (r <= 0) return arr[i]; }
-    return arr[arr.length-1];
-  }
-
-  for (let i = 0; i < total; i++) {
-    const type = weightedRandom(types, typeWeights);
-    const fn = firstNames[Math.floor(rand()*firstNames.length)];
-    const ln = lastNames[Math.floor(rand()*lastNames.length)];
-    const streetNum = Math.floor(rand()*9000)+100;
-    const street = streets[Math.floor(rand()*streets.length)];
-    const city = cities[Math.floor(rand()*cities.length)];
-    const zip = '601' + String(Math.floor(rand()*99)).padStart(2,'0');
-    const propAddr = `${streetNum} ${street}, ${city}, IL ${zip}`;
-    const absentee = rand() > 0.55;
-    const mailCity = absentee ? ['Chicago','Schaumburg','Naperville','Rockford','Joliet'][Math.floor(rand()*5)] : city;
-    const mailAddr = absentee ? `${Math.floor(rand()*9000)+100} ${streets[Math.floor(rand()*streets.length)]}, ${mailCity}, IL ${zip}` : propAddr;
-    const stacked = rand() > 0.7;
-    const equity = equities[Math.floor(rand()*equities.length)];
-    const daysAgo = Math.floor(rand()*365);
-    const filed = new Date(TODAY); filed.setDate(filed.getDate()-daysAgo);
-    const filedStr = filed.toISOString().split('T')[0];
-    const amount = type === 'TAX' ? Math.floor(rand()*25000)+500 : type === 'FC' ? Math.floor(rand()*200000)+50000 : Math.floor(rand()*50000)+1000;
-    const pin = `${String(Math.floor(rand()*99)).padStart(2,'0')}-${String(Math.floor(rand()*99)).padStart(2,'0')}-${String(Math.floor(rand()*999)).padStart(3,'0')}-${String(Math.floor(rand()*999)).padStart(3,'0')}`;
-    const via = stacked ? ['GREENWOOD FOREST HOMEOWNERS','KINGFIELD HOMEOWNERS','AURORA BANK & TRUST','KANE COUNTY TREASURER','CIRCUIT COURT OF KANE'][Math.floor(rand()*5)] : null;
-
-    const record = { id: i+1, sample: true, type, doc: docTypes[type], owner: `${fn} ${ln}`, via, propAddr, mailAddr, amount, filed: filedStr, pin, absentee, stacked, equity, city, zip };
-    record.score = calcScore(record);
-    records.push(record);
-  }
-  return records.sort((a,b) => b.score - a.score);
-}
-
-function nextId() { return allRecords.reduce((m, r) => Math.max(m, r.id), 0) + 1; }
-function saveImported() { store(STORE_KEY, allRecords.filter(r => !r.sample)); }
+function nextId() { return allRecords.filter(r => !r.pub).reduce((m, r) => Math.max(m, r.id), 900000000) + 1; }
+function saveImported() { store(STORE_KEY, allRecords.filter(r => !r.pub)); }
+// Real leads collected from Kane County public records by scraper/build_leads.py
+let LEAD_DATA = { meta: null, leads: [] };
+try { LEAD_DATA = JSON.parse(document.getElementById('lead-data').textContent); } catch (e) {}
 let currentView = 'table', mapMode = 'pins', mapView = null, mapTownFilter = null;
 let allRecords = [
   ...(load(STORE_KEY) || []).map(r => ({ ...r, score: calcScore(r) })),
-  ...(load(SAMPLE_OFF_KEY) ? [] : generateSampleData().map(r => ({ ...r, id: r.id + 1000000 }))),
+  ...(LEAD_DATA.leads || []).map(r => { const x = { mailAddr: '', ...r, pub: true }; x.score = calcScore(x); return x; }),
 ].sort((a,b) => b.score - a.score);
 let filteredRecords = [...allRecords];
 let currentPage = 1;
@@ -965,13 +920,16 @@ function updateCounts() {
   document.getElementById('sc-addr').textContent = allRecords.filter(r=>r.propAddr).length.toLocaleString();
   document.getElementById('taxCount').textContent = allRecords.filter(r=>r.type==='TAX').length;
   document.getElementById('stackedCount').textContent = allRecords.filter(r=>r.stacked).length;
-  const sampleN = allRecords.filter(r => r.sample).length;
-  document.getElementById('sampleBanner').style.display = sampleN ? 'flex' : 'none';
-  document.getElementById('sampleCount').textContent = sampleN;
+  const pubN = allRecords.filter(r => r.pub).length;
+  const m = LEAD_DATA.meta;
+  const fmtD = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '?';
+  document.getElementById('sourceText').innerHTML = m
+    ? `📡 <strong>${pubN.toLocaleString()} real leads</strong> from Kane County public records — Recorder filings ${fmtD(m.recorderFrom)} – ${fmtD(m.recorderTo)} and the Sheriff's sale list posted ${esc(m.sheriffPosted || '?')}. Collected ${esc(m.generated)}.`
+    : `No public-record data is embedded in this copy of the page. Run <code>scraper/build_leads.py</code> or add your own list.`;
   const dates = allRecords.map(r => r.filed).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   document.getElementById('sc-range').innerHTML = dates.length ? `${dates[0].replace(/-/g,'/')}–<br>${dates[dates.length-1].replace(/-/g,'/')}` : '—';
-  const imp = allRecords.length - sampleN;
-  document.getElementById('updatedText').textContent = imp ? `${imp.toLocaleString()} imported record${imp===1?'':'s'}` : 'Sample data only';
+  const imp = allRecords.length - pubN;
+  document.getElementById('updatedText').textContent = (m ? `Data collected ${m.generated.split(' ')[0]}` : 'No data') + (imp ? ` · +${imp} imported` : '');
 }
 
 function applyFilters() {
@@ -990,6 +948,8 @@ function applyFilters() {
       r.owner.toLowerCase().includes(search) ||
       r.propAddr.toLowerCase().includes(search) ||
       r.pin.toLowerCase().includes(search) ||
+      (r.case||'').toLowerCase().includes(search) ||
+      (r.docNumber||'').toLowerCase().includes(search) ||
       (r.mailAddr||'').toLowerCase().includes(search) ||
       (r.doc||'').toLowerCase().includes(search) ||
       r.type.toLowerCase().includes(search) ||
@@ -1025,8 +985,9 @@ function renderTable() {
     if (r.stacked) flags.push('<span class="flag-chip stacked">STACKED</span>');
     if (r.absentee) flags.push('<span class="flag-chip absentee">ABSENTEE</span>');
     const daysAgo = Math.floor((TODAY - new Date(r.filed)) / (1000*60*60*24));
-    if (daysAgo <= 30) flags.push('<span class="flag-chip new">NEW</span>');
+    if (daysAgo >= 0 && daysAgo <= 30) flags.push('<span class="flag-chip new">NEW</span>');
     if (r.score >= 70) flags.push('<span class="flag-chip hot">HOT</span>');
+    if (r.saleDate && new Date(r.saleDate + 'T12:00:00') >= TODAY) flags.push(`<span class="flag-chip hot">SALE ${r.saleDate.slice(5).replace('-','/')}</span>`);
     const checked = selectedIds.has(r.id) ? 'checked' : '';
     const portalUrl = r.type === 'LP' || r.type === 'FC' || r.type === 'LIEN' || r.type === 'MECH' ? 'https://lrs.kanecountyrecorder.net/search/criteria/DocType' : r.type === 'TAX' ? 'https://kaneil.devnetwedge.com/' : r.type === 'PROBATE' ? 'https://kanecoportal.co.kane.il.us/portal' : r.type === 'SHERIFF' ? 'https://applications.kanecountyil.gov/foreclosures/foreclosures.pdf' : 'https://kaneil.devnetwedge.com/';
     const portalLabel = r.type === 'LP' || r.type === 'MECH' || r.type === 'LIEN' ? 'RECORDER' : r.type === 'TAX' ? 'wEDGE' : r.type === 'PROBATE' ? 'COURT' : r.type === 'SHERIFF' ? 'SHERIFF' : 'wEDGE';
@@ -1034,7 +995,7 @@ function renderTable() {
       <td class="checkbox-col" onclick="event.stopPropagation()"><input type="checkbox" ${checked} onchange="toggleSelect(${r.id}, this)"/></td>
       <td><div class="score-badge ${scoreClass}">${r.score}</div></td>
       <td><span class="type-badge ${typeClass}">${typeLabel}</span>${r.via ? `<br><span style="font-size:9px;color:var(--muted)">via ${esc(r.via.substring(0,20))}...</span>` : ''}</td>
-      <td style="font-size:11px;color:var(--muted)">${esc(r.doc)}${r.sample ? '<span class="src-chip">SAMPLE</span>' : ''}</td>
+      <td style="font-size:11px;color:var(--muted)">${esc(r.doc)}${r.case ? `<br><span style="font-size:9px">${esc(r.case)}</span>` : ''}${r.pub ? '' : '<span class="src-chip">IMPORTED</span>'}</td>
       <td style="font-size:11px;white-space:nowrap">${esc(r.filed)}</td>
       <td class="owner-cell"><div class="owner-name">${esc(r.owner)}</div>${r.equity ? `<span class="equity-badge equity-${esc(r.equity.toLowerCase())}">${esc(r.equity)} EQUITY</span>` : ''}</td>
       <td class="addr-cell"><div class="addr-main">${esc(r.propAddr.split(',')[0])}</div><div class="addr-sub">${esc(r.propAddr.split(',').slice(1).join(',').trim())}</div></td>
@@ -1137,11 +1098,21 @@ function openDetail(id) {
   document.getElementById('dp-type-badge').innerHTML = `<span class="type-badge ${typeClass}" style="font-size:12px;padding:5px 12px;">${esc(r.type)}</span>`;
   document.getElementById('dp-owner').textContent = r.owner;
   document.getElementById('dp-addr').textContent = r.propAddr;
-  document.getElementById('dp-mail').textContent = r.mailAddr;
+  document.getElementById('dp-mail').textContent = r.mailAddr || 'Not in source — check wEdge by PIN';
   document.getElementById('dp-pin').textContent = r.pin;
   document.getElementById('dp-filed').textContent = r.filed;
   document.getElementById('dp-amount').textContent = '$' + r.amount.toLocaleString();
-  document.getElementById('dp-absentee').textContent = r.absentee ? '⚠️ YES — Mailing ≠ Property' : '✅ No';
+  document.getElementById('dp-absentee').textContent = r.absentee === null || r.absentee === undefined ? 'Unknown' : r.absentee ? '⚠️ YES — Mailing ≠ Property' : '✅ No';
+  const extra = [];
+  const row = (k, v) => extra.push(`<div class="dp-row"><span class="dp-key">${k}</span><span class="dp-val">${v}</span></div>`);
+  if (r.coOwners && r.coOwners.length) row('Also on title', esc(r.coOwners.join(', ')));
+  if (r.via) row(r.type === 'LP' || r.type === 'SHERIFF' ? 'Lender / Plaintiff' : 'Creditor / Filed by', esc(r.via));
+  if (r.case) row('Court case', esc(r.case));
+  if (r.saleDate) row('Sheriff sale date', esc(r.saleDate));
+  if (r.docNumber) row('Recorder doc #', esc(r.docNumber));
+  if (r.related && r.related.length) row('Other filings here', esc(r.related.join(', ')));
+  if (r.source) row('Source', esc(r.source));
+  document.getElementById('dp-extra').innerHTML = extra.join('');
 
   // Score breakdown
   const breakdown = [];
@@ -1150,7 +1121,9 @@ function openDetail(id) {
   if (r.stacked) breakdown.push(`<div class="dp-row"><span class="dp-key">Stacked flags</span><span class="dp-val">+${SCORE_WEIGHTS.stacked}</span></div>`);
   if (r.equity === 'HIGH') breakdown.push(`<div class="dp-row"><span class="dp-key">High equity</span><span class="dp-val">+${SCORE_WEIGHTS.highEquity}</span></div>`);
   const daysAgo = Math.floor((TODAY - new Date(r.filed)) / (1000*60*60*24));
-  if (daysAgo <= 90) breakdown.push(`<div class="dp-row"><span class="dp-key">Filed within 90 days</span><span class="dp-val">+${SCORE_WEIGHTS.recentFiled}</span></div>`);
+  const sdays = saleDays(r);
+  if (sdays !== null && sdays >= 0 && sdays <= 60) breakdown.push(`<div class="dp-row"><span class="dp-key">Sheriff sale in ${sdays} days</span><span class="dp-val">+${sdays <= 30 ? SCORE_WEIGHTS.saleSoon : SCORE_WEIGHTS.saleLater}</span></div>`);
+  if (daysAgo >= 0 && daysAgo <= 90) breakdown.push(`<div class="dp-row"><span class="dp-key">Filed within 90 days</span><span class="dp-val">+${SCORE_WEIGHTS.recentFiled}</span></div>`);
   breakdown.push(`<div class="dp-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:8px;"><span class="dp-key" style="font-weight:700;color:var(--text)">TOTAL SCORE</span><span class="dp-val" style="color:${color};font-size:16px;">${r.score}</span></div>`);
   document.getElementById('dp-score-breakdown').innerHTML = breakdown.join('');
 
@@ -1359,11 +1332,11 @@ function downloadCSV(records, type) {
     rows = records.map(r => {
       const parts = r.owner.includes(',') ? [r.owner.split(',').slice(1).join(' ').trim(), r.owner.split(',')[0].trim()].join(' ').split(/\s+/) : r.owner.split(/\s+/);
       const flags = [r.stacked?'STACKED':'', r.absentee?'ABSENTEE':'', r.score>=70?'HOT':''].filter(Boolean).join('|');
-      return [parts[0]||'', parts.slice(1).join(' ')||'', '', '', r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.type, r.score, flags, r.pin, r.amount, r.filed, r.absentee?'YES':'NO', r.equity];
+      return [parts[0]||'', parts.slice(1).join(' ')||'', '', '', r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.type, r.score, flags, r.pin, r.amount, r.filed, (r.absentee === null || r.absentee === undefined ? '' : r.absentee ? 'YES' : 'NO'), r.equity];
     });
   } else {
-    headers = ['Owner Full Name','Property Address','City','State','Zip','Mailing Address','PIN','Lead Type','Score','Amount','Filed Date','Absentee','Stacked','Equity'];
-    rows = records.map(r => [r.owner, r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.mailAddr, r.pin, r.type, r.score, r.amount, r.filed, r.absentee?'YES':'NO', r.stacked?'YES':'NO', r.equity]);
+    headers = ['Owner Full Name','Property Address','City','State','Zip','Mailing Address','PIN','Lead Type','Score','Amount','Filed Date','Absentee','Stacked','Equity','Court Case','Sale Date','Lender/Creditor','Recorder Doc'];
+    rows = records.map(r => [r.owner, r.propAddr.split(',')[0], r.city, 'IL', r.zip, r.mailAddr, r.pin, r.type, r.score, r.amount, r.filed, (r.absentee === null || r.absentee === undefined ? '' : r.absentee ? 'YES' : 'NO'), r.stacked?'YES':'NO', r.equity, r.case||'', r.saleDate||'', r.via||'', r.docNumber||'']);
   }
   const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv'});
@@ -1443,9 +1416,6 @@ function importData() {
   if (lines.length < 2) { showToast('Need at least a header + 1 data row'); return; }
   const headers = lines[0].map(h => h.trim().toLowerCase().replace(/\s+/g,' '));
   const pick = (obj, ...keys) => { for (const k of keys) if (obj[k]) return obj[k]; return ''; };
-  if (document.getElementById('importReplaceSample').checked) {
-    allRecords = allRecords.filter(r => !r.sample); store(SAMPLE_OFF_KEY, true);
-  }
   let id = nextId(), imported = 0, defaulted = 0;
   for (let i = 1; i < lines.length; i++) {
     const obj = {};
@@ -1481,8 +1451,8 @@ function importData() {
   // Auto-flag "stacked" when a PIN or address appears on more than one real record
   const keyOf = r => (r.pin || r.propAddr.split(',')[0]).trim().toLowerCase();
   const counts = {};
-  allRecords.filter(r => !r.sample).forEach(r => { const k = keyOf(r); if (k) counts[k] = (counts[k]||0) + 1; });
-  allRecords.filter(r => !r.sample).forEach(r => { if (counts[keyOf(r)] > 1) { r.stacked = true; r.score = calcScore(r); } });
+  allRecords.forEach(r => { const k = keyOf(r); if (k) counts[k] = (counts[k]||0) + 1; });
+  allRecords.filter(r => !r.pub).forEach(r => { if (counts[keyOf(r)] > 1) { r.stacked = true; r.score = calcScore(r); } });
   allRecords.sort((a,b) => b.score - a.score);
   saveImported();
   updateCounts();
@@ -1492,18 +1462,10 @@ function importData() {
   showToast(`✅ Imported ${imported} records` + (defaulted ? ` (${defaulted} with unknown type → LIEN)` : ''));
 }
 
-function clearSample() {
-  allRecords = allRecords.filter(r => !r.sample);
-  store(SAMPLE_OFF_KEY, true);
-  selectedIds.clear(); updateSelectedBar();
-  updateCounts(); applyFilters();
-  showToast('Sample rows removed');
-}
 function clearImported() {
   if (!confirm('Delete all imported rows from this browser?')) return;
-  allRecords = allRecords.filter(r => r.sample);
+  allRecords = allRecords.filter(r => r.pub);
   store(STORE_KEY, null);
-  if (!allRecords.length) { store(SAMPLE_OFF_KEY, null); allRecords = generateSampleData().map(r => ({ ...r, id: r.id + 1000000 })); }
   selectedIds.clear(); updateSelectedBar();
   updateCounts(); applyFilters(); closeModal('import');
   showToast('Imported rows deleted');

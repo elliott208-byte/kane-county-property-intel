@@ -856,7 +856,7 @@ const SCORE_WEIGHTS = {
   stacked: 20,   // Multiple flags
   highEquity: 10,// High equity
   recentFiled: 8,// Filed within 90 days
-  saleSoon: 25,  // Sheriff sale within 30 days
+  saleSoon: 30,  // Sheriff sale within 30 days
   saleLater: 15, // Sheriff sale within 31-60 days
 };
 
@@ -1633,7 +1633,7 @@ function renderMap() {
     </div>`).join('') : '<div class="map-note">No leads match the current filters.</div>');
   document.getElementById('mapShowing').textContent = `Mapping ${placed.length.toLocaleString()} of ${recs.length.toLocaleString()} filtered leads` + (mapTownFilter ? ` in ${mapTownFilter}` : '');
   document.getElementById('mapNote').innerHTML = `Pins are placed by town or ZIP and spread around the town center${exact ? ` (${exact} placed exactly from Lat/Lng columns)` : ''}. Import <b>Lat</b> and <b>Lng</b> columns for exact positions.` +
-    (unplaced ? `<br><br>⚠️ <b>${unplaced}</b> lead${unplaced === 1 ? '' : 's'} couldn't be placed (no recognizable Kane County town or ZIP).` : '') +
+    (unplaced ? `<br><br>⚠️ <b>${unplaced}</b> lead${unplaced === 1 ? '' : 's'} can't be mapped: no Kane County property address in the record (common for judgments and liens filed against a person).` : '') +
     `<br><br>County outline and river are simplified.`;
 }
 function setTownFilter(t) { mapTownFilter = t; renderMap(); }
